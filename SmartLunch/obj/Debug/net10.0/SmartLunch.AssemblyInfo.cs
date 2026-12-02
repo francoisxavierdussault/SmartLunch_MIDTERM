@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("SmartLunch")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+893e480e1360dd886ab06263049181f48a8ea52e")]
 [assembly: System.Reflection.AssemblyProductAttribute("SmartLunch")]
 [assembly: System.Reflection.AssemblyTitleAttribute("SmartLunch")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

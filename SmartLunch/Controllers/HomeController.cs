@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using SmartLunch.Models;
 
@@ -6,8 +7,29 @@ namespace SmartLunch.Controllers;
 
 public class HomeController : Controller
 {
-    public IActionResult Index()
+    private readonly UserManager<ApplicationUser> _userManager;
+
+    public HomeController(UserManager<ApplicationUser> userManager)
     {
+        _userManager = userManager;
+    }
+
+    public async Task<IActionResult> Index()
+    {
+        if (User.Identity?.IsAuthenticated == true)
+        {
+            var user = await _userManager.GetUserAsync(User);
+            if (user != null)
+            {
+                var roles = await _userManager.GetRolesAsync(user);
+                if (roles.Contains("Administrator"))
+                {
+                    return RedirectToAction("Index", "AdminOrders");
+                }
+                return RedirectToAction("Calendar", "Orders");
+            }
+        }
+
         return View();
     }
 

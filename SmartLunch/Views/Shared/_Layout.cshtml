@@ -1,47 +1,153 @@
-﻿<!DOCTYPE html>
-<html lang="en">
+@using Microsoft.AspNetCore.Identity
+@inject SignInManager<ApplicationUser> SignInManager
+@inject UserManager<ApplicationUser> UserManager
+
+@{
+    var controller = ViewContext.RouteData.Values["controller"]?.ToString() ?? "";
+    var action = ViewContext.RouteData.Values["action"]?.ToString() ?? "";
+}
+
+<!DOCTYPE html>
+<html lang="fr">
 <head>
     <meta charset="utf-8"/>
     <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
     <title>@ViewData["Title"] - SmartLunch</title>
-    <script type="importmap"></script>
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css"/>
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true"/>
-    <link rel="stylesheet" href="~/SmartLunch.styles.css" asp-append-version="true"/>
 </head>
-<body>
-<header>
-    <nav class="navbar navbar-expand-sm navbar-toggleable-sm navbar-light bg-white border-bottom box-shadow mb-3">
-        <div class="container-fluid">
-            <a class="navbar-brand" asp-area="" asp-controller="Home" asp-action="Index">SmartLunch</a>
-            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target=".navbar-collapse" aria-controls="navbarSupportedContent"
-                    aria-expanded="false" aria-label="Toggle navigation">
+<body class="d-flex flex-column min-vh-100">
+
+<header class="sl-header">
+    <nav class="navbar navbar-expand-lg sl-navbar">
+        <div class="container">
+            <a class="sl-brand" asp-controller="Home" asp-action="Index">
+                <span class="sl-brand-mark"></span>
+                <span>SmartLunch</span>
+            </a>
+
+            <button class="navbar-toggler border-0 shadow-none" type="button" data-bs-toggle="collapse" data-bs-target="#navbarMain" aria-controls="navbarMain" aria-expanded="false" aria-label="Menu">
                 <span class="navbar-toggler-icon"></span>
             </button>
-            <div class="navbar-collapse collapse d-sm-inline-flex justify-content-between">
-                <ul class="navbar-nav flex-grow-1">
-                    <li class="nav-item">
-                        <a class="nav-link text-dark" asp-area="" asp-controller="Home" asp-action="Index">Home</a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link text-dark" asp-area="" asp-controller="Home" asp-action="Privacy">Privacy</a>
-                    </li>
+
+            <div class="collapse navbar-collapse" id="navbarMain">
+                <ul class="navbar-nav me-auto mb-2 mb-lg-0 ms-lg-4 gap-1">
+                    @if (SignInManager.IsSignedIn(User))
+                    {
+                        if (User.IsInRole("Administrator"))
+                        {
+                            <li class="nav-item">
+                                <a class="nav-link @(controller == "AdminOrders" && action == "Index" ? "active" : "")" asp-controller="AdminOrders" asp-action="Index">Commandes du jour</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link @(controller == "AdminMeals" ? "active" : "")" asp-controller="AdminMeals" asp-action="Index">Catalogue repas</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link @(controller == "AdminMenus" ? "active" : "")" asp-controller="AdminMenus" asp-action="Index">Planification</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link @(controller == "AdminUsers" ? "active" : "")" asp-controller="AdminUsers" asp-action="Index">Comptes</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link nav-link-danger @(controller == "AdminOrders" && action == "EmergencyCancel" ? "active" : "")" asp-controller="AdminOrders" asp-action="EmergencyCancel">Fermeture d'urgence</a>
+                            </li>
+                        }
+                        else if (User.IsInRole("Parent"))
+                        {
+                            <li class="nav-item">
+                                <a class="nav-link @(controller == "Orders" && action == "Calendar" ? "active" : "")" asp-controller="Orders" asp-action="Calendar">Menus &amp; commandes</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link @(controller == "Children" ? "active" : "")" asp-controller="Children" asp-action="Index">Mes enfants</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link @(controller == "Orders" && action == "MyOrders" ? "active" : "")" asp-controller="Orders" asp-action="MyOrders">Historique</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link @(controller == "Orders" && action == "Credits" ? "active" : "")" asp-controller="Orders" asp-action="Credits">Crédits</a>
+                            </li>
+                        }
+                    }
                 </ul>
+
+                <div class="d-flex align-items-center gap-2 ms-auto">
+                    @if (SignInManager.IsSignedIn(User))
+                    {
+                        var currentUser = await UserManager.GetUserAsync(User);
+                        @if (User.IsInRole("Parent") && currentUser != null)
+                        {
+                            <a asp-controller="Orders" asp-action="Credits" class="sl-credit-pill" title="Solde de crédits disponible">
+                                @currentUser.CreditBalance.ToString("C2")
+                            </a>
+                        }
+
+                        <div class="dropdown">
+                            <button class="sl-user-btn dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                                <span>@(currentUser?.FullName ?? User.Identity?.Name)</span>
+                                <span class="sl-pill @(User.IsInRole("Administrator") ? "sl-pill-danger" : "sl-pill-brand")" style="font-size: 0.68rem;">
+                                    @(User.IsInRole("Administrator") ? "Admin" : "Parent")
+                                </span>
+                            </button>
+                            <ul class="dropdown-menu dropdown-menu-end">
+                                <li>
+                                    <form asp-controller="Account" asp-action="Logout" method="post" class="px-1">
+                                        @Html.AntiForgeryToken()
+                                        <button type="submit" class="btn btn-outline-danger btn-sm w-100 text-start border-0">
+                                            Déconnexion
+                                        </button>
+                                    </form>
+                                </li>
+                            </ul>
+                        </div>
+                    }
+                    else
+                    {
+                        <a class="btn btn-outline-secondary btn-sm" asp-controller="Account" asp-action="Login">Connexion</a>
+                        <a class="btn btn-primary btn-sm" asp-controller="Account" asp-action="Register">Créer un compte</a>
+                    }
+                </div>
             </div>
         </div>
     </nav>
 </header>
-<div class="container">
-    <main role="main" class="pb-3">
+
+<div class="container py-4 flex-grow-1">
+    @if (TempData["Success"] != null)
+    {
+        <div class="alert alert-success alert-dismissible fade show mb-4" role="alert">
+            @TempData["Success"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Fermer"></button>
+        </div>
+    }
+
+    @if (TempData["Error"] != null)
+    {
+        <div class="alert alert-danger alert-dismissible fade show mb-4" role="alert">
+            @TempData["Error"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Fermer"></button>
+        </div>
+    }
+
+    @if (TempData["Info"] != null)
+    {
+        <div class="alert alert-info alert-dismissible fade show mb-4" role="alert">
+            @TempData["Info"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Fermer"></button>
+        </div>
+    }
+
+    <main role="main">
         @RenderBody()
     </main>
 </div>
 
-<footer class="border-top footer text-muted">
-    <div class="container">
-        &copy; 2026 - SmartLunch - <a asp-area="" asp-controller="Home" asp-action="Privacy">Privacy</a>
+<footer class="sl-footer">
+    <div class="container d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <span>SmartLunch &mdash; Cantine scolaire en ligne</span>
+        <span class="sl-mono" style="font-size: 0.75rem;">Collège LaSalle &middot; Automne 2026</span>
     </div>
 </footer>
+
 <script src="~/lib/jquery/dist/jquery.min.js"></script>
 <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
 <script src="~/js/site.js" asp-append-version="true"></script>

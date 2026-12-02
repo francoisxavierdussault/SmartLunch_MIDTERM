@@ -21,9 +21,7 @@
 /Users/francois-xavierdussault/RiderProjects/SmartLunch/SmartLunch/obj/Debug/net10.0/scopedcss/Views/Shared/_Layout.cshtml.rz.scp.css
 /Users/francois-xavierdussault/RiderProjects/SmartLunch/SmartLunch/obj/Debug/net10.0/scopedcss/bundle/SmartLunch.styles.css
 /Users/francois-xavierdussault/RiderProjects/SmartLunch/SmartLunch/obj/Debug/net10.0/scopedcss/projectbundle/SmartLunch.bundle.scp.css
-/Users/francois-xavierdussault/RiderProjects/SmartLunch/SmartLunch/obj/Debug/net10.0/compressed/dp487gxt75-{0}-lugek5hnai-lugek5hnai.gz
 /Users/francois-xavierdussault/RiderProjects/SmartLunch/SmartLunch/obj/Debug/net10.0/compressed/ai05rj2uzg-{0}-61n19gt1b8-61n19gt1b8.gz
-/Users/francois-xavierdussault/RiderProjects/SmartLunch/SmartLunch/obj/Debug/net10.0/compressed/042ndt04at-{0}-fr7q2aak1r-fr7q2aak1r.gz
 /Users/francois-xavierdussault/RiderProjects/SmartLunch/SmartLunch/obj/Debug/net10.0/compressed/13g7f6bgl3-{0}-bqjiyaj88i-bqjiyaj88i.gz
 /Users/francois-xavierdussault/RiderProjects/SmartLunch/SmartLunch/obj/Debug/net10.0/compressed/ktfdmm5n8p-{0}-c2jlpeoesf-c2jlpeoesf.gz
 /Users/francois-xavierdussault/RiderProjects/SmartLunch/SmartLunch/obj/Debug/net10.0/compressed/i4cdfuh26i-{0}-erw9l3u2r3-erw9l3u2r3.gz
@@ -83,8 +81,6 @@
 /Users/francois-xavierdussault/RiderProjects/SmartLunch/SmartLunch/obj/Debug/net10.0/compressed/tympsbn5ao-{0}-muycvpuwrr-muycvpuwrr.gz
 /Users/francois-xavierdussault/RiderProjects/SmartLunch/SmartLunch/obj/Debug/net10.0/compressed/3udt8scvgv-{0}-87fc7y1x7t-87fc7y1x7t.gz
 /Users/francois-xavierdussault/RiderProjects/SmartLunch/SmartLunch/obj/Debug/net10.0/compressed/i9k9d3ofug-{0}-jfsiqqwiad-jfsiqqwiad.gz
-/Users/francois-xavierdussault/RiderProjects/SmartLunch/SmartLunch/obj/Debug/net10.0/compressed/3hjkcjogk4-{0}-qpq5hilvj7-qpq5hilvj7.gz
-/Users/francois-xavierdussault/RiderProjects/SmartLunch/SmartLunch/obj/Debug/net10.0/compressed/8tmmi9np9u-{0}-qpq5hilvj7-qpq5hilvj7.gz
 /Users/francois-xavierdussault/RiderProjects/SmartLunch/SmartLunch/obj/Debug/net10.0/staticwebassets.build.json
 /Users/francois-xavierdussault/RiderProjects/SmartLunch/SmartLunch/obj/Debug/net10.0/staticwebassets.build.json.cache
 /Users/francois-xavierdussault/RiderProjects/SmartLunch/SmartLunch/obj/Debug/net10.0/staticwebassets.development.json
@@ -212,3 +208,8 @@
 /Users/francois-xavierdussault/RiderProjects/SmartLunch/SmartLunch/bin/Debug/net10.0/runtimes/win-x86/native/e_sqlite3.dll
 /Users/francois-xavierdussault/RiderProjects/SmartLunch/SmartLunch/obj/Debug/net10.0/SmartLunch.csproj.AssemblyReference.cache
 /Users/francois-xavierdussault/RiderProjects/SmartLunch/SmartLunch/obj/Debug/net10.0/SmartLunch.csproj.Up2Date
+/Users/francois-xavierdussault/RiderProjects/SmartLunch/SmartLunch/obj/Debug/net10.0/SmartLunch.sourcelink.json
+/Users/francois-xavierdussault/RiderProjects/SmartLunch/SmartLunch/obj/Debug/net10.0/compressed/042ndt04at-{0}-3r8b2a0bt1-3r8b2a0bt1.gz
+/Users/francois-xavierdussault/RiderProjects/SmartLunch/SmartLunch/obj/Debug/net10.0/compressed/3hjkcjogk4-{0}-zfgqcigmkz-zfgqcigmkz.gz
+/Users/francois-xavierdussault/RiderProjects/SmartLunch/SmartLunch/obj/Debug/net10.0/compressed/8tmmi9np9u-{0}-zfgqcigmkz-zfgqcigmkz.gz
+/Users/francois-xavierdussault/RiderProjects/SmartLunch/SmartLunch/obj/Debug/net10.0/compressed/dp487gxt75-{0}-oxmyy6u9m6-oxmyy6u9m6.gz
