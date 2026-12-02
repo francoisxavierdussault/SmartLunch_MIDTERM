@@ -11,6 +11,8 @@ public class ParentCalendarViewModel
     public string MonthName { get; set; } = string.Empty;
 
     public decimal ParentBalance { get; set; }
+    public string? SelectedSchoolName { get; set; }
+    public string? SelectedSchoolCity { get; set; }
     public List<string> ChildAllergies { get; set; } = new();
     public List<List<CalendarDayItemViewModel>> Weeks { get; set; } = new();
 }
@@ -77,4 +79,24 @@ public class ParentCreditsViewModel
 {
     public decimal Balance { get; set; }
     public List<CreditTransaction> Transactions { get; set; } = new();
+    public List<CreditTopUpOrder> PendingTopUpOrders { get; set; } = new();
+    public AddCreditsInputModel TopUpInput { get; set; } = new();
+    public bool EnableDevValidation { get; set; }
+    public bool IsStripeConfigured { get; set; }
+    public bool IsPayPalConfigured { get; set; }
+}
+
+public class AddCreditsInputModel
+{
+    public decimal Amount { get; set; } = 25.00m;
+    public string PaymentProvider { get; set; } = "Stripe";
+}
+
+public class CreditCheckoutViewModel
+{
+    public CreditTopUpOrder Order { get; set; } = null!;
+    public decimal CurrentBalance { get; set; }
+    public decimal ProjectedBalance { get; set; }
+    public bool EnableDevValidation { get; set; }
+    public bool IsProviderConfigured { get; set; }
 }

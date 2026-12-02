@@ -28,5 +28,8 @@ public class ChildFormViewModel
     [Display(Name = "Préférences alimentaires (ex: sans ketchup, sans fromage)")]
     public string? FoodPreferences { get; set; }
 
+    public int? SchoolId { get; set; }
+    public string? SchoolName { get; set; }
+
     public List<AllergyCheckBoxItem> AvailableAllergies { get; set; } = new();
 }

@@ -29,6 +29,7 @@ public class ChildService : IChildService
         return await _context.Children
             .AsNoTracking()
             .Where(c => c.ParentId == parentId)
+            .Include(c => c.School)
             .Include(c => c.ChildAllergies)
                 .ThenInclude(ca => ca.Allergy)
             .OrderBy(c => c.FirstName)
@@ -57,6 +58,7 @@ public class ChildService : IChildService
     {
         var child = await _context.Children
             .AsNoTracking()
+            .Include(c => c.School)
             .Include(c => c.ChildAllergies)
             .FirstOrDefaultAsync(c => c.Id == childId && c.ParentId == parentId);
 
@@ -76,6 +78,8 @@ public class ChildService : IChildService
             LastName = child.LastName,
             ClassNumber = child.ClassNumber,
             FoodPreferences = child.FoodPreferences,
+            SchoolId = child.SchoolId,
+            SchoolName = child.School?.Name,
             AvailableAllergies = allAllergies.Select(a => new AllergyCheckBoxItem
             {
                 AllergyId = a.Id,
@@ -87,11 +91,18 @@ public class ChildService : IChildService
 
     public async Task<Child> CreateChildAsync(string parentId, ChildFormViewModel model)
     {
+        var parentSchoolId = await _context.Users
+            .AsNoTracking()
+            .Where(u => u.Id == parentId)
+            .Select(u => u.SchoolId)
+            .FirstOrDefaultAsync();
+
         await using var transaction = await _context.Database.BeginTransactionAsync();
 
         var child = new Child
         {
             ParentId = parentId,
+            SchoolId = model.SchoolId ?? parentSchoolId,
             FirstName = model.FirstName.Trim(),
             LastName = model.LastName.Trim(),
             ClassNumber = model.ClassNumber.Trim().ToUpper(),

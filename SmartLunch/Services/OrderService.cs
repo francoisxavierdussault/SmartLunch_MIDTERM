@@ -14,9 +14,9 @@ public interface IOrderService
     Task<ParentOrdersViewModel> GetParentOrdersAsync(string parentId, int? childId);
     Task<(bool Success, string Message)> CancelOrderAsync(string parentId, int orderId);
     Task<ParentCreditsViewModel?> GetParentCreditsAsync(string parentId);
-    Task<AdminDailyReportViewModel> GetDailyReportAsync(DateOnly date);
-    Task<EmergencyCancelViewModel> BuildEmergencyCancelAsync(DateOnly date);
-    Task<(int CancelledCount, decimal TotalRefunded)> EmergencyCancelDayAsync(DateOnly date, string reason);
+    Task<AdminDailyReportViewModel> GetDailyReportAsync(int schoolId, DateOnly date);
+    Task<EmergencyCancelViewModel> BuildEmergencyCancelAsync(int schoolId, DateOnly date);
+    Task<(int CancelledCount, decimal TotalRefunded)> EmergencyCancelDayAsync(int schoolId, DateOnly date, string reason);
 }
 
 public class OrderService : IOrderService
@@ -65,6 +65,7 @@ public class OrderService : IOrderService
         var children = await _context.Children
             .AsNoTracking()
             .Where(c => c.ParentId == parentId)
+            .Include(c => c.School)
             .Include(c => c.ChildAllergies)
                 .ThenInclude(ca => ca.Allergy)
             .OrderBy(c => c.FirstName)
@@ -72,13 +73,25 @@ public class OrderService : IOrderService
 
         if (!children.Any()) return null;
 
-        var parentBalance = await _context.Users
+        var parentInfo = await _context.Users
             .AsNoTracking()
             .Where(u => u.Id == parentId)
-            .Select(u => u.CreditBalance)
+            .Select(u => new
+            {
+                u.CreditBalance,
+                u.SchoolId,
+                SchoolName = u.School != null ? u.School.Name : null,
+                SchoolCity = u.School != null ? u.School.City : null
+            })
             .FirstOrDefaultAsync();
 
+        var parentBalance = parentInfo?.CreditBalance ?? 0.00m;
+
         var selectedChild = children.FirstOrDefault(c => c.Id == childId) ?? children.First();
+        var targetSchoolId = selectedChild.SchoolId ?? parentInfo?.SchoolId;
+        var selectedSchoolName = selectedChild.School?.Name ?? parentInfo?.SchoolName;
+        var selectedSchoolCity = selectedChild.School?.City ?? parentInfo?.SchoolCity;
+
         var childAllergies = selectedChild.ChildAllergies
             .Select(ca => ca.Allergy.Name)
             .OrderBy(name => name)
@@ -94,13 +107,15 @@ public class OrderService : IOrderService
             .Select(fm => fm.MealId)
             .ToHashSetAsync();
 
-        var dailyMenus = await _context.DailyMenus
-            .AsNoTracking()
-            .Where(dm => dm.MenuDate.Year == targetYear && dm.MenuDate.Month == targetMonth)
-            .Include(dm => dm.DailyMenuMeals)
-                .ThenInclude(dmm => dmm.Meal)
-            .OrderBy(dm => dm.MenuDate)
-            .ToListAsync();
+        var dailyMenus = targetSchoolId.HasValue
+            ? await _context.DailyMenus
+                .AsNoTracking()
+                .Where(dm => dm.SchoolId == targetSchoolId.Value && dm.MenuDate.Year == targetYear && dm.MenuDate.Month == targetMonth)
+                .Include(dm => dm.DailyMenuMeals)
+                    .ThenInclude(dmm => dmm.Meal)
+                .OrderBy(dm => dm.MenuDate)
+                .ToListAsync()
+            : new List<DailyMenu>();
 
         var existingOrders = await _context.Orders
             .AsNoTracking()
@@ -172,17 +187,21 @@ public class OrderService : IOrderService
             Year = targetYear,
             MonthName = culture.DateTimeFormat.GetMonthName(targetMonth),
             ParentBalance = parentBalance,
+            SelectedSchoolName = selectedSchoolName,
+            SelectedSchoolCity = selectedSchoolCity,
             Weeks = weeks
         };
     }
 
     public async Task<(bool Success, string Message)> SubmitBatchOrdersAsync(string parentId, BatchOrderSubmissionModel model)
     {
-        bool ownsChild = await _context.Children
+        var child = await _context.Children
             .AsNoTracking()
-            .AnyAsync(c => c.Id == model.ChildId && c.ParentId == parentId);
+            .Where(c => c.Id == model.ChildId && c.ParentId == parentId)
+            .Select(c => new { c.Id, c.SchoolId })
+            .FirstOrDefaultAsync();
 
-        if (!ownsChild)
+        if (child == null)
         {
             return (false, "Action non autorisée sur cet enfant.");
         }
@@ -204,12 +223,21 @@ public class OrderService : IOrderService
             return (false, "Compte parent introuvable.");
         }
 
-        // Chargement en lot des menus et commandes existantes (évite les requêtes N+1)
+        var expectedSchoolId = child.SchoolId ?? parent.SchoolId;
+
+        // Chargement en lot des menus de l'école et commandes existantes (évite les requêtes N+1)
         var requestedMenuIds = validSelections.Select(s => s.DailyMenuId).ToList();
 
-        var menusById = await _context.DailyMenus
+        var menusQuery = _context.DailyMenus
             .AsNoTracking()
-            .Where(dm => requestedMenuIds.Contains(dm.Id))
+            .Where(dm => requestedMenuIds.Contains(dm.Id));
+
+        if (expectedSchoolId.HasValue)
+        {
+            menusQuery = menusQuery.Where(dm => dm.SchoolId == expectedSchoolId.Value);
+        }
+
+        var menusById = await menusQuery
             .Include(dm => dm.DailyMenuMeals)
                 .ThenInclude(dmm => dmm.Meal)
             .ToDictionaryAsync(dm => dm.Id);
@@ -430,11 +458,17 @@ public class OrderService : IOrderService
         };
     }
 
-    public async Task<AdminDailyReportViewModel> GetDailyReportAsync(DateOnly date)
+    public async Task<AdminDailyReportViewModel> GetDailyReportAsync(int schoolId, DateOnly date)
     {
+        var school = await _context.Schools
+            .AsNoTracking()
+            .Where(s => s.Id == schoolId)
+            .Select(s => new { s.Name, s.City })
+            .FirstOrDefaultAsync();
+
         var orders = await _context.Orders
             .AsNoTracking()
-            .Where(o => o.OrderDate == date && o.Status == "Active")
+            .Where(o => o.DailyMenu.SchoolId == schoolId && o.OrderDate == date && o.Status == "Active")
             .Include(o => o.Child)
             .Include(o => o.Meal)
             .OrderBy(o => o.Child.ClassNumber)
@@ -447,6 +481,9 @@ public class OrderService : IOrderService
 
         return new AdminDailyReportViewModel
         {
+            SchoolId = schoolId,
+            SchoolName = school?.Name ?? "École",
+            SchoolCity = school?.City ?? string.Empty,
             SelectedDate = date,
             Orders = orders,
             MealCounts = mealCounts,
@@ -455,22 +492,30 @@ public class OrderService : IOrderService
         };
     }
 
-    public async Task<EmergencyCancelViewModel> BuildEmergencyCancelAsync(DateOnly date)
+    public async Task<EmergencyCancelViewModel> BuildEmergencyCancelAsync(int schoolId, DateOnly date)
     {
+        var schoolName = await _context.Schools
+            .AsNoTracking()
+            .Where(s => s.Id == schoolId)
+            .Select(s => s.Name)
+            .FirstOrDefaultAsync() ?? "École";
+
         var isClosed = await _context.DailyMenus
             .AsNoTracking()
-            .Where(dm => dm.MenuDate == date)
+            .Where(dm => dm.SchoolId == schoolId && dm.MenuDate == date)
             .Select(dm => dm.IsClosed)
             .FirstOrDefaultAsync();
 
         var activePrices = await _context.Orders
             .AsNoTracking()
-            .Where(o => o.OrderDate == date && o.Status == "Active")
+            .Where(o => o.DailyMenu.SchoolId == schoolId && o.OrderDate == date && o.Status == "Active")
             .Select(o => o.TotalPrice)
             .ToListAsync();
 
         return new EmergencyCancelViewModel
         {
+            SchoolId = schoolId,
+            SchoolName = schoolName,
             Date = date,
             AffectedOrdersCount = activePrices.Count,
             TotalRefundAmount = activePrices.Sum(),
@@ -478,23 +523,23 @@ public class OrderService : IOrderService
         };
     }
 
-    public async Task<(int CancelledCount, decimal TotalRefunded)> EmergencyCancelDayAsync(DateOnly date, string reason)
+    public async Task<(int CancelledCount, decimal TotalRefunded)> EmergencyCancelDayAsync(int schoolId, DateOnly date, string reason)
     {
         await using var transaction = await _context.Database.BeginTransactionAsync();
 
         var activeOrders = await _context.Orders
-            .Where(o => o.OrderDate == date && o.Status == "Active")
+            .Where(o => o.DailyMenu.SchoolId == schoolId && o.OrderDate == date && o.Status == "Active")
             .Include(o => o.Child)
                 .ThenInclude(c => c.Parent)
             .Include(o => o.Meal)
             .ToListAsync();
 
         var dailyMenu = await _context.DailyMenus
-            .FirstOrDefaultAsync(dm => dm.MenuDate == date);
+            .FirstOrDefaultAsync(dm => dm.SchoolId == schoolId && dm.MenuDate == date);
 
         if (dailyMenu == null)
         {
-            _context.DailyMenus.Add(new DailyMenu { MenuDate = date, IsClosed = true });
+            _context.DailyMenus.Add(new DailyMenu { SchoolId = schoolId, MenuDate = date, IsClosed = true });
         }
         else
         {

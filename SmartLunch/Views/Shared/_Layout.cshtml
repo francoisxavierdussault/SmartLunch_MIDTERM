@@ -1,10 +1,15 @@
 @using Microsoft.AspNetCore.Identity
+@using SmartLunch.Services
 @inject SignInManager<ApplicationUser> SignInManager
 @inject UserManager<ApplicationUser> UserManager
+@inject ISchoolService SchoolService
 
 @{
     var controller = ViewContext.RouteData.Values["controller"]?.ToString() ?? "";
     var action = ViewContext.RouteData.Values["action"]?.ToString() ?? "";
+    var isSuperAdmin = User.IsInRole("SuperAdmin");
+    var isSchoolAdmin = User.IsInRole("Administrator");
+    var isParent = User.IsInRole("Parent");
 }
 
 <!DOCTYPE html>
@@ -34,7 +39,28 @@
                 <ul class="navbar-nav me-auto mb-2 mb-lg-0 ms-lg-4 gap-1">
                     @if (SignInManager.IsSignedIn(User))
                     {
-                        if (User.IsInRole("Administrator"))
+                        if (isSuperAdmin)
+                        {
+                            <li class="nav-item">
+                                <a class="nav-link @(controller == "AdminSchools" ? "active" : "")" asp-controller="AdminSchools" asp-action="Index">Écoles</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link @(controller == "AdminOrders" && action == "Index" ? "active" : "")" asp-controller="AdminOrders" asp-action="Index">Commandes</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link @(controller == "AdminMenus" ? "active" : "")" asp-controller="AdminMenus" asp-action="Index">Planification</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link @(controller == "AdminMeals" ? "active" : "")" asp-controller="AdminMeals" asp-action="Index">Repas</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link @(controller == "AdminUsers" ? "active" : "")" asp-controller="AdminUsers" asp-action="Index">Comptes</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link nav-link-danger @(controller == "AdminOrders" && action == "EmergencyCancel" ? "active" : "")" asp-controller="AdminOrders" asp-action="EmergencyCancel">Urgence</a>
+                            </li>
+                        }
+                        else if (isSchoolAdmin)
                         {
                             <li class="nav-item">
                                 <a class="nav-link @(controller == "AdminOrders" && action == "Index" ? "active" : "")" asp-controller="AdminOrders" asp-action="Index">Commandes du jour</a>
@@ -52,7 +78,7 @@
                                 <a class="nav-link nav-link-danger @(controller == "AdminOrders" && action == "EmergencyCancel" ? "active" : "")" asp-controller="AdminOrders" asp-action="EmergencyCancel">Fermeture d'urgence</a>
                             </li>
                         }
-                        else if (User.IsInRole("Parent"))
+                        else if (isParent)
                         {
                             <li class="nav-item">
                                 <a class="nav-link @(controller == "Orders" && action == "Calendar" ? "active" : "")" asp-controller="Orders" asp-action="Calendar">Menus &amp; commandes</a>
@@ -74,7 +100,18 @@
                     @if (SignInManager.IsSignedIn(User))
                     {
                         var currentUser = await UserManager.GetUserAsync(User);
-                        @if (User.IsInRole("Parent") && currentUser != null)
+                        var currentSchool = currentUser?.SchoolId != null
+                            ? await SchoolService.GetSchoolByIdAsync(currentUser.SchoolId.Value)
+                            : null;
+
+                        @if (currentSchool != null)
+                        {
+                            <span class="sl-pill sl-pill-neutral d-none d-xl-inline-flex" title="@currentSchool.Name (@currentSchool.City)" style="max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
+                                @currentSchool.Name
+                            </span>
+                        }
+
+                        @if (isParent && currentUser != null)
                         {
                             <a asp-controller="Orders" asp-action="Credits" class="sl-credit-pill" title="Solde de crédits disponible">
                                 @currentUser.CreditBalance.ToString("C2")
@@ -84,11 +121,18 @@
                         <div class="dropdown">
                             <button class="sl-user-btn dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
                                 <span>@(currentUser?.FullName ?? User.Identity?.Name)</span>
-                                <span class="sl-pill @(User.IsInRole("Administrator") ? "sl-pill-danger" : "sl-pill-brand")" style="font-size: 0.68rem;">
-                                    @(User.IsInRole("Administrator") ? "Admin" : "Parent")
+                                <span class="sl-pill @(isSuperAdmin ? "sl-pill-danger" : (isSchoolAdmin ? "sl-pill-accent" : "sl-pill-brand"))" style="font-size: 0.68rem;">
+                                    @(isSuperAdmin ? "SuperAdmin" : (isSchoolAdmin ? "Directeur" : "Parent"))
                                 </span>
                             </button>
                             <ul class="dropdown-menu dropdown-menu-end">
+                                @if (currentSchool != null)
+                                {
+                                    <li class="px-3 py-1 small text-secondary border-bottom mb-1">
+                                        <div class="fw-semibold text-dark">@currentSchool.Name</div>
+                                        <div style="font-size: 0.72rem;">@currentSchool.City</div>
+                                    </li>
+                                }
                                 <li>
                                     <form asp-controller="Account" asp-action="Logout" method="post" class="px-1">
                                         @Html.AntiForgeryToken()
@@ -143,7 +187,7 @@
 
 <footer class="sl-footer">
     <div class="container d-flex flex-wrap justify-content-between align-items-center gap-2">
-        <span>SmartLunch &mdash; Cantine scolaire en ligne</span>
+        <span>SmartLunch &mdash; Cantine scolaire multi-écoles (Grand Montréal)</span>
         <span class="sl-mono" style="font-size: 0.75rem;">Collège LaSalle &middot; Automne 2026</span>
     </div>
 </footer>

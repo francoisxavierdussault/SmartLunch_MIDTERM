@@ -5,10 +5,14 @@
 }
 
 <div class="row justify-content-center">
-    <div class="col-lg-6">
+    <div class="col-lg-7">
         <div class="sl-surface p-4 p-md-5">
             <h2 class="h3 mb-1">Nouveau compte</h2>
-            <p class="small text-secondary mb-4">Créez un compte parent ou administrateur directement dans SmartLunch.</p>
+            <p class="small text-secondary mb-4">
+                @(Model.IsSuperAdmin
+                    ? "Créez un compte parent, directeur d'école ou SuperAdmin et associez-le à son école primaire."
+                    : $"Ce compte sera rattaché automatiquement à votre école : {Model.SelectedSchoolName}.")
+            </p>
 
             <form asp-action="Create" method="post">
                 @Html.AntiForgeryToken()
@@ -35,9 +39,13 @@
                 <div class="row g-3 mb-4">
                     <div class="col-md-6">
                         <label asp-for="Role" class="form-label"></label>
-                        <select asp-for="Role" class="form-select" id="roleSelect" onchange="toggleCreditField()">
+                        <select asp-for="Role" class="form-select" id="roleSelect" onchange="toggleRoleFields()">
                             <option value="Parent">Parent</option>
-                            <option value="Administrator">Administrateur</option>
+                            <option value="Administrator">Directeur / Administrateur d'école</option>
+                            @if (Model.IsSuperAdmin)
+                            {
+                                <option value="SuperAdmin">SuperAdmin (gestion des écoles)</option>
+                            }
                         </select>
                     </div>
                     <div class="col-md-6" id="creditGroup">
@@ -46,6 +54,43 @@
                         <span asp-validation-for="InitialCredit" class="text-danger small"></span>
                     </div>
                 </div>
+
+                @if (Model.IsSuperAdmin)
+                {
+                    <div id="schoolPickerGroup" class="p-3 rounded-3 mb-4" style="background-color: var(--sl-bg); border: 1px solid var(--sl-border);">
+                        <label class="form-label">École primaire assignée</label>
+                        <input type="hidden" asp-for="SchoolId" id="adminSelectedSchoolId" />
+
+                        <div class="row g-2 mb-2">
+                            <div class="col-sm-4">
+                                <select id="adminSchoolCityFilter" class="form-select form-select-sm" onchange="adminSearchSchools()">
+                                    <option value="">Toutes les villes</option>
+                                    @foreach (var c in Model.AvailableCities)
+                                    {
+                                        <option value="@c">@c</option>
+                                    }
+                                </select>
+                            </div>
+                            <div class="col-sm-8">
+                                <input type="text" id="adminSchoolSearchInput" class="form-control form-control-sm" placeholder="Rechercher une école du Grand Montréal..." oninput="debouncedAdminSearch()" />
+                            </div>
+                        </div>
+
+                        <div id="adminSelectedSchoolBox" class="sl-school-selected @(Model.SchoolId.HasValue ? "" : "d-none") mb-2">
+                            <div>
+                                <div class="fw-semibold" id="adminSelectedSchoolName">@Model.SelectedSchoolName</div>
+                                <div class="small text-secondary" id="adminSelectedSchoolMeta">@Model.SelectedSchoolDetails</div>
+                            </div>
+                            <button type="button" class="btn btn-outline-secondary btn-sm" onclick="clearAdminSchool()">Changer</button>
+                        </div>
+
+                        <div id="adminSchoolResults" class="sl-school-results @(Model.SchoolId.HasValue ? "d-none" : "")"></div>
+                    </div>
+                }
+                else
+                {
+                    <input type="hidden" asp-for="SchoolId" />
+                }
 
                 <div class="d-flex justify-content-between pt-3 border-top">
                     <a asp-action="Index" class="btn btn-outline-secondary">Annuler</a>
@@ -59,10 +104,67 @@
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />
     <script>
-        function toggleCreditField() {
-            const isAdmin = document.getElementById('roleSelect').value === 'Administrator';
-            document.getElementById('creditGroup').classList.toggle('d-none', isAdmin);
+        let adminSearchTimer = null;
+
+        function toggleRoleFields() {
+            const role = document.getElementById('roleSelect').value;
+            document.getElementById('creditGroup').classList.toggle('d-none', role !== 'Parent');
+            const schoolGroup = document.getElementById('schoolPickerGroup');
+            if (schoolGroup) {
+                schoolGroup.classList.toggle('d-none', role === 'SuperAdmin');
+            }
         }
-        document.addEventListener('DOMContentLoaded', toggleCreditField);
+
+        function debouncedAdminSearch() {
+            clearTimeout(adminSearchTimer);
+            adminSearchTimer = setTimeout(adminSearchSchools, 180);
+        }
+
+        async function adminSearchSchools() {
+            const box = document.getElementById('adminSchoolResults');
+            if (!box) return;
+            const q = document.getElementById('adminSchoolSearchInput').value.trim();
+            const city = document.getElementById('adminSchoolCityFilter').value;
+            const params = new URLSearchParams();
+            if (q) params.set('q', q);
+            if (city) params.set('city', city);
+
+            const resp = await fetch('@Url.Action("SearchSchools", "Account")?' + params.toString());
+            const schools = await resp.json();
+            if (!schools.length) {
+                box.innerHTML = '<div class="p-3 text-center small text-secondary">Aucune école trouvée.</div>';
+                return;
+            }
+            box.innerHTML = schools.map(s => {
+                const meta = [s.schoolBoard, s.city].filter(Boolean).join(' · ');
+                return `<button type="button" class="sl-school-option" onclick="pickAdminSchool(${s.id}, ${JSON.stringify(s.name).replace(/"/g, '&quot;')}, ${JSON.stringify(meta).replace(/"/g, '&quot;')})">
+                    <div class="fw-semibold text-dark">${s.name}</div>
+                    <div class="small text-secondary" style="font-size:0.75rem;">${meta}</div>
+                </button>`;
+            }).join('');
+        }
+
+        function pickAdminSchool(id, name, meta) {
+            document.getElementById('adminSelectedSchoolId').value = id;
+            document.getElementById('adminSelectedSchoolName').innerText = name;
+            document.getElementById('adminSelectedSchoolMeta').innerText = meta;
+            document.getElementById('adminSelectedSchoolBox').classList.remove('d-none');
+            document.getElementById('adminSchoolResults').classList.add('d-none');
+        }
+
+        function clearAdminSchool() {
+            document.getElementById('adminSelectedSchoolId').value = '';
+            document.getElementById('adminSelectedSchoolBox').classList.add('d-none');
+            document.getElementById('adminSchoolResults').classList.remove('d-none');
+            adminSearchSchools();
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            toggleRoleFields();
+            const idInput = document.getElementById('adminSelectedSchoolId');
+            if (idInput && !idInput.value) {
+                adminSearchSchools();
+            }
+        });
     </script>
 }

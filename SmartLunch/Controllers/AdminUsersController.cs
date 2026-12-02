@@ -7,42 +7,86 @@ using SmartLunch.Services;
 
 namespace SmartLunch.Controllers;
 
-[Authorize(Roles = "Administrator")]
+[Authorize(Roles = "Administrator,SuperAdmin")]
 public class AdminUsersController : Controller
 {
     private readonly IUserService _userService;
+    private readonly ISchoolService _schoolService;
     private readonly UserManager<ApplicationUser> _userManager;
 
-    public AdminUsersController(IUserService userService, UserManager<ApplicationUser> userManager)
+    public AdminUsersController(
+        IUserService userService,
+        ISchoolService schoolService,
+        UserManager<ApplicationUser> userManager)
     {
         _userService = userService;
+        _schoolService = schoolService;
         _userManager = userManager;
     }
 
     private string CurrentUserId => _userManager.GetUserId(User) ?? string.Empty;
+    private bool IsSuperAdmin => User.IsInRole("SuperAdmin");
 
-    public async Task<IActionResult> Index()
+    private async Task<int?> GetCurrentAdminSchoolIdAsync()
     {
-        var viewModel = await _userService.GetUsersOverviewAsync(CurrentUserId);
+        if (IsSuperAdmin) return null;
+        var currentUser = await _userManager.GetUserAsync(User);
+        return currentUser?.SchoolId;
+    }
+
+    public async Task<IActionResult> Index(int? schoolId)
+    {
+        int? scopeSchoolId = IsSuperAdmin ? schoolId : await GetCurrentAdminSchoolIdAsync();
+        var viewModel = await _userService.GetUsersOverviewAsync(CurrentUserId, scopeSchoolId, IsSuperAdmin);
+
+        if (IsSuperAdmin)
+        {
+            viewModel.QuickSchools = await _schoolService.GetSchoolsWithActivityFirstAsync(30);
+        }
+
         return View(viewModel);
     }
 
     [HttpGet]
-    public IActionResult Create()
+    public async Task<IActionResult> Create(int? schoolId)
     {
-        return View(new AdminCreateUserViewModel());
+        var adminSchoolId = await GetCurrentAdminSchoolIdAsync();
+        int? preselectedSchoolId = IsSuperAdmin ? schoolId : adminSchoolId;
+
+        var model = new AdminCreateUserViewModel
+        {
+            IsSuperAdmin = IsSuperAdmin,
+            SchoolId = preselectedSchoolId,
+            AvailableCities = IsSuperAdmin ? await _schoolService.GetDistinctCitiesAsync() : new List<string>()
+        };
+
+        if (preselectedSchoolId.HasValue)
+        {
+            var school = await _schoolService.GetSchoolByIdAsync(preselectedSchoolId.Value);
+            if (school != null)
+            {
+                model.SelectedSchoolName = school.Name;
+                model.SelectedSchoolDetails = $"{school.SchoolBoard} · {school.City}";
+            }
+        }
+
+        return View(model);
     }
 
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Create(AdminCreateUserViewModel model)
     {
+        model.IsSuperAdmin = IsSuperAdmin;
+        var adminSchoolId = await GetCurrentAdminSchoolIdAsync();
+
         if (!ModelState.IsValid)
         {
+            await PopulateCreateFormExtrasAsync(model, adminSchoolId);
             return View(model);
         }
 
-        var (success, fieldError, errors, message) = await _userService.CreateUserAsync(model);
+        var (success, fieldError, errors, message) = await _userService.CreateUserAsync(model, adminSchoolId, IsSuperAdmin);
         if (!success)
         {
             if (!string.IsNullOrEmpty(fieldError))
@@ -53,18 +97,20 @@ public class AdminUsersController : Controller
             {
                 ModelState.AddModelError(string.Empty, err);
             }
+            await PopulateCreateFormExtrasAsync(model, adminSchoolId);
             return View(model);
         }
 
         TempData["Success"] = message;
-        return RedirectToAction(nameof(Index));
+        return RedirectToAction(nameof(Index), new { schoolId = IsSuperAdmin ? model.SchoolId : null });
     }
 
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> AddCredit(string id, decimal amount)
     {
-        var (success, message) = await _userService.AddCreditAsync(id, amount);
+        var adminSchoolId = await GetCurrentAdminSchoolIdAsync();
+        var (success, message) = await _userService.AddCreditAsync(id, amount, adminSchoolId, IsSuperAdmin);
         TempData[success ? "Success" : "Error"] = message;
         return RedirectToAction(nameof(Index));
     }
@@ -73,8 +119,29 @@ public class AdminUsersController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Delete(string id)
     {
-        var (success, message) = await _userService.DeleteUserAsync(id, CurrentUserId);
+        var adminSchoolId = await GetCurrentAdminSchoolIdAsync();
+        var (success, message) = await _userService.DeleteUserAsync(id, CurrentUserId, adminSchoolId, IsSuperAdmin);
         TempData[success ? "Success" : "Error"] = message;
         return RedirectToAction(nameof(Index));
+    }
+
+    private async Task PopulateCreateFormExtrasAsync(AdminCreateUserViewModel model, int? adminSchoolId)
+    {
+        model.IsSuperAdmin = IsSuperAdmin;
+        if (IsSuperAdmin)
+        {
+            model.AvailableCities = await _schoolService.GetDistinctCitiesAsync();
+        }
+
+        var targetSchoolId = IsSuperAdmin ? model.SchoolId : adminSchoolId;
+        if (targetSchoolId.HasValue)
+        {
+            var school = await _schoolService.GetSchoolByIdAsync(targetSchoolId.Value);
+            if (school != null)
+            {
+                model.SelectedSchoolName = school.Name;
+                model.SelectedSchoolDetails = $"{school.SchoolBoard} · {school.City}";
+            }
+        }
     }
 }
