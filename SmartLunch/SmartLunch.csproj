@@ -19,6 +19,7 @@
     <ItemGroup>
         <Content Update="Data\greater-montreal-primary-schools.json">
             <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+            <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
         </Content>
     </ItemGroup>
 

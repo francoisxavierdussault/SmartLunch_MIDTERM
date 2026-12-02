@@ -1,4 +1,6 @@
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Resend;
@@ -8,8 +10,26 @@ using SmartLunch.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
-var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
-                       ?? throw new InvalidOperationException("Connection string 'DefaultConnection' not found.");
+var rawConnectionString = builder.Configuration.GetConnectionString("DefaultConnection")
+                          ?? throw new InvalidOperationException("Connection string 'DefaultConnection' not found.");
+
+// Sur Azure App Service, place la base SQLite dans le dossier persistant ($HOME/data)
+// afin que les données survivent aux redéploiements.
+var sqliteBuilder = new SqliteConnectionStringBuilder(rawConnectionString);
+if (!string.IsNullOrEmpty(Environment.GetEnvironmentVariable("WEBSITE_SITE_NAME")) &&
+    !Path.IsPathRooted(sqliteBuilder.DataSource))
+{
+    var azureHome = Environment.GetEnvironmentVariable("HOME") ?? "/home";
+    sqliteBuilder.DataSource = Path.Combine(azureHome, "data", Path.GetFileName(sqliteBuilder.DataSource));
+}
+
+var dbDirectory = Path.GetDirectoryName(sqliteBuilder.DataSource);
+if (!string.IsNullOrWhiteSpace(dbDirectory))
+{
+    Directory.CreateDirectory(dbDirectory);
+}
+
+var connectionString = sqliteBuilder.ToString();
 
 builder.Services.AddDbContext<ApplicationDbContext>(options =>
     options.UseSqlite(connectionString));
@@ -36,6 +56,14 @@ builder.Services.ConfigureApplicationCookie(options =>
 {
     options.LoginPath = "/Account/Login";
     options.AccessDeniedPath = "/Account/AccessDenied";
+});
+
+// En-têtes proxy HTTPS (requis derrière Azure App Service pour générer des liens https://)
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    options.KnownIPNetworks.Clear();
+    options.KnownProxies.Clear();
 });
 
 // Configuration Resend (SDK officiel .NET) et courriels transactionnels
@@ -77,6 +105,8 @@ using (var scope = app.Services.CreateScope())
         logger.LogError(ex, "Erreur lors de l'initialisation de la base de données.");
     }
 }
+
+app.UseForwardedHeaders();
 
 if (!app.Environment.IsDevelopment())
 {
