@@ -1,0 +1,70 @@
+@model SmartLunch.Models.ViewModels.ChildFormViewModel
+
+@{
+    ViewData["Title"] = "Inscrire un enfant";
+}
+
+<div class="row justify-content-center">
+    <div class="col-lg-7">
+        <div class="sl-surface p-4 p-md-5">
+            <h2 class="h3 mb-1">Inscrire un enfant</h2>
+            <p class="small text-secondary mb-4">Ces informations servent à la distribution en classe et à l'alerte allergènes.</p>
+
+            <form asp-action="Create" method="post">
+                @Html.AntiForgeryToken()
+                <div asp-validation-summary="ModelOnly" class="text-danger small mb-3"></div>
+
+                <div class="row g-3">
+                    <div class="col-md-6 mb-2">
+                        <label asp-for="FirstName" class="form-label"></label>
+                        <input asp-for="FirstName" class="form-control" autofocus />
+                        <span asp-validation-for="FirstName" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-6 mb-2">
+                        <label asp-for="LastName" class="form-label"></label>
+                        <input asp-for="LastName" class="form-control" />
+                        <span asp-validation-for="LastName" class="text-danger small"></span>
+                    </div>
+                </div>
+
+                <div class="mb-3">
+                    <label asp-for="ClassNumber" class="form-label"></label>
+                    <input asp-for="ClassNumber" class="form-control" placeholder="ex. : E-31, E-42" />
+                    <span asp-validation-for="ClassNumber" class="text-danger small"></span>
+                </div>
+
+                <div class="mb-4">
+                    <label asp-for="FoodPreferences" class="form-label"></label>
+                    <input asp-for="FoodPreferences" class="form-control" placeholder="ex. : sans ketchup, sans fromage" />
+                    <span asp-validation-for="FoodPreferences" class="text-danger small"></span>
+                </div>
+
+                <div class="mb-4">
+                    <label class="form-label d-block mb-2">Allergies alimentaires</label>
+                    <div class="row g-2">
+                        @for (int i = 0; i < Model.AvailableAllergies.Count; i++)
+                        {
+                            <div class="col-sm-6 col-md-4">
+                                <label class="sl-allergy-tile" for="allergy_@i">
+                                    <input type="hidden" asp-for="AvailableAllergies[i].AllergyId" />
+                                    <input type="hidden" asp-for="AvailableAllergies[i].Name" />
+                                    <input class="form-check-input m-0" type="checkbox" asp-for="AvailableAllergies[i].IsSelected" id="allergy_@i" />
+                                    <span class="small fw-medium">@Model.AvailableAllergies[i].Name</span>
+                                </label>
+                            </div>
+                        }
+                    </div>
+                </div>
+
+                <div class="d-flex justify-content-between pt-3 border-top">
+                    <a asp-action="Index" class="btn btn-outline-secondary">Annuler</a>
+                    <button type="submit" class="btn btn-primary px-4">Enregistrer</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

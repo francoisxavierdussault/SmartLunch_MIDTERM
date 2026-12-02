@@ -1,0 +1,88 @@
+@model SmartLunch.Models.ViewModels.AdminPlanMenuViewModel
+
+@{
+    ViewData["Title"] = "Planifier le menu";
+}
+
+<div class="row justify-content-center">
+    <div class="col-lg-7">
+        <div class="sl-surface p-4 p-md-5">
+            <h2 class="h3 mb-1">Planifier une journée</h2>
+            <p class="small text-secondary mb-4">Choisissez trois repas distincts ou marquez la journée comme fermée.</p>
+
+            <form asp-action="Plan" method="post">
+                @Html.AntiForgeryToken()
+                <input type="hidden" asp-for="DailyMenuId" />
+                <div asp-validation-summary="ModelOnly" class="text-danger small mb-3"></div>
+
+                <div class="mb-3" style="max-width: 240px;">
+                    <label asp-for="MenuDate" class="form-label">Date</label>
+                    <input asp-for="MenuDate" type="date" class="form-control sl-mono" required />
+                    <span asp-validation-for="MenuDate" class="text-danger small"></span>
+                </div>
+
+                <div class="mb-4 p-3 rounded-3" style="background-color: var(--sl-bg); border: 1px solid var(--sl-border);">
+                    <div class="form-check mb-0">
+                        <input asp-for="IsClosed" class="form-check-input" id="isClosedCheck" onchange="toggleMealSelects()" />
+                        <label asp-for="IsClosed" class="form-check-label fw-medium small" for="isClosedCheck">
+                            Journée fermée / pédagogique (aucun repas offert)
+                        </label>
+                    </div>
+                </div>
+
+                <div id="mealSelectGroup" class="@(Model.IsClosed ? "d-none" : "")">
+                    <div class="mb-3">
+                        <label asp-for="Meal1Id" class="form-label">Repas 1</label>
+                        <select asp-for="Meal1Id" class="form-select">
+                            <option value="0">-- Choisir le repas 1 --</option>
+                            @foreach (var m in Model.AvailableMeals)
+                            {
+                                <option value="@m.Id">@m.Name (@m.Price.ToString("C2"))</option>
+                            }
+                        </select>
+                        <span asp-validation-for="Meal1Id" class="text-danger small"></span>
+                    </div>
+
+                    <div class="mb-3">
+                        <label asp-for="Meal2Id" class="form-label">Repas 2</label>
+                        <select asp-for="Meal2Id" class="form-select">
+                            <option value="0">-- Choisir le repas 2 --</option>
+                            @foreach (var m in Model.AvailableMeals)
+                            {
+                                <option value="@m.Id">@m.Name (@m.Price.ToString("C2"))</option>
+                            }
+                        </select>
+                        <span asp-validation-for="Meal2Id" class="text-danger small"></span>
+                    </div>
+
+                    <div class="mb-4">
+                        <label asp-for="Meal3Id" class="form-label">Repas 3</label>
+                        <select asp-for="Meal3Id" class="form-select">
+                            <option value="0">-- Choisir le repas 3 --</option>
+                            @foreach (var m in Model.AvailableMeals)
+                            {
+                                <option value="@m.Id">@m.Name (@m.Price.ToString("C2"))</option>
+                            }
+                        </select>
+                        <span asp-validation-for="Meal3Id" class="text-danger small"></span>
+                    </div>
+                </div>
+
+                <div class="d-flex justify-content-between pt-3 border-top">
+                    <a asp-action="Index" class="btn btn-outline-secondary">Annuler</a>
+                    <button type="submit" class="btn btn-primary px-4">Enregistrer</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script>
+        function toggleMealSelects() {
+            const isClosed = document.getElementById('isClosedCheck').checked;
+            document.getElementById('mealSelectGroup').classList.toggle('d-none', isClosed);
+        }
+    </script>
+}

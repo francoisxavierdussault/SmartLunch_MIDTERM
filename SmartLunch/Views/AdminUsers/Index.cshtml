@@ -1,0 +1,76 @@
+@model SmartLunch.Models.ViewModels.AdminUsersIndexViewModel
+
+@{
+    ViewData["Title"] = "Gestion des comptes";
+}
+
+<div class="sl-page-head">
+    <div>
+        <h1 class="sl-page-title">Gestion des comptes</h1>
+        <p class="sl-page-subtitle">Créez et gérez les comptes parents et administrateurs enregistrés dans la base de données.</p>
+    </div>
+    <a asp-action="Create" class="btn btn-primary">Nouveau compte</a>
+</div>
+
+<div class="sl-table-wrap">
+    <div class="table-responsive">
+        <table class="sl-table">
+            <thead>
+                <tr>
+                    <th>Nom complet</th>
+                    <th>Courriel</th>
+                    <th>Rôle</th>
+                    <th>Enfants</th>
+                    <th>Crédits</th>
+                    <th class="text-end">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var user in Model.Users)
+                {
+                    <tr>
+                        <td class="fw-semibold">@user.FullName</td>
+                        <td class="sl-mono small text-secondary">@user.Email</td>
+                        <td>
+                            @if (user.Role == "Administrator")
+                            {
+                                <span class="sl-pill sl-pill-danger">Admin</span>
+                            }
+                            else
+                            {
+                                <span class="sl-pill sl-pill-brand">Parent</span>
+                            }
+                        </td>
+                        <td class="sl-mono">@(user.Role == "Parent" ? user.ChildrenCount.ToString() : "—")</td>
+                        <td class="sl-mono fw-semibold" style="color: @(user.CreditBalance > 0 ? "var(--sl-success)" : "var(--sl-ink-secondary)");">
+                            @(user.Role == "Parent" ? user.CreditBalance.ToString("C2") : "—")
+                        </td>
+                        <td class="text-end text-nowrap">
+                            @if (user.Role == "Parent")
+                            {
+                                <form asp-action="AddCredit" method="post" class="d-inline-flex align-items-center gap-1 me-2">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="id" value="@user.Id" />
+                                    <input type="number" name="amount" value="10" step="0.50" min="0.50" class="form-control form-control-sm sl-mono" style="width: 78px;" />
+                                    <button type="submit" class="btn btn-outline-primary btn-sm">+ Crédit</button>
+                                </form>
+                            }
+
+                            @if (user.Id != Model.CurrentUserId)
+                            {
+                                <form asp-action="Delete" asp-route-id="@user.Id" method="post" class="d-inline" onsubmit="return confirm('Supprimer définitivement le compte de @user.FullName ?');">
+                                    @Html.AntiForgeryToken()
+                                    <button type="submit" class="btn btn-outline-danger btn-sm">Supprimer</button>
+                                </form>
+                            }
+                            else
+                            {
+                                <span class="small text-muted">Compte actuel</span>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

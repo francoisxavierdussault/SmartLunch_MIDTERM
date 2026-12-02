@@ -1,0 +1,94 @@
+@model SmartLunch.Models.ViewModels.ParentOrdersViewModel
+
+@{
+    ViewData["Title"] = "Historique des commandes";
+}
+
+<div class="sl-page-head">
+    <div>
+        <h1 class="sl-page-title">Historique des commandes</h1>
+        <p class="sl-page-subtitle">Annulation permise le jour même avant 08 h 30 avec remboursement automatique en crédits.</p>
+    </div>
+
+    @if (Model.Children.Any())
+    {
+        <div class="sl-child-tabs">
+            <a asp-action="MyOrders" class="sl-child-tab @(!Model.SelectedChildId.HasValue ? "active" : "")">Tous</a>
+            @foreach (var child in Model.Children)
+            {
+                <a asp-action="MyOrders" asp-route-childId="@child.Id" class="sl-child-tab @(Model.SelectedChildId == child.Id ? "active" : "")">
+                    @child.FirstName
+                </a>
+            }
+        </div>
+    }
+</div>
+
+@if (!Model.Orders.Any())
+{
+    <div class="sl-surface p-5 text-center text-secondary">
+        <p class="mb-3">Aucune commande enregistrée pour le moment.</p>
+        <a asp-action="Calendar" class="btn btn-primary btn-sm">Consulter les menus</a>
+    </div>
+}
+else
+{
+    <div class="sl-table-wrap">
+        <div class="table-responsive">
+            <table class="sl-table">
+                <thead>
+                    <tr>
+                        <th>Date</th>
+                        <th>Élève</th>
+                        <th>Classe</th>
+                        <th>Repas</th>
+                        <th>Portion sup.</th>
+                        <th>Total</th>
+                        <th>Statut</th>
+                        <th class="text-end">Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var order in Model.Orders)
+                    {
+                        <tr class="@(order.Status == "Cancelled" ? "sl-row-muted" : "")">
+                            <td class="sl-mono fw-medium">@order.OrderDate.ToString("ddd dd/MM/yyyy")</td>
+                            <td class="fw-medium">@order.ChildFullName</td>
+                            <td><span class="sl-pill sl-pill-neutral sl-mono">@order.ClassNumber</span></td>
+                            <td>@order.MealName</td>
+                            <td class="small text-secondary">@(order.HasExtraPortion ? "Oui (+1,50 $)" : "Non")</td>
+                            <td class="sl-mono fw-semibold">@order.TotalPrice.ToString("C2")</td>
+                            <td>
+                                @if (order.Status == "Active")
+                                {
+                                    <span class="sl-pill sl-pill-success">Actif</span>
+                                }
+                                else
+                                {
+                                    <span class="sl-pill sl-pill-neutral">Annulé</span>
+                                }
+                            </td>
+                            <td class="text-end">
+                                @if (order.CanCancel)
+                                {
+                                    <form asp-action="CancelOrder" asp-route-id="@order.Id" method="post" class="d-inline" onsubmit="return confirm('Annuler cette commande ?');">
+                                        @Html.AntiForgeryToken()
+                                        <button type="submit" class="btn btn-outline-danger btn-sm">Annuler</button>
+                                    </form>
+                                }
+                                else if (order.Status == "Cancelled")
+                                {
+                                    <span class="small text-muted">Remboursé</span>
+                                }
+                                else
+                                {
+                                    <span class="small text-muted">Clôturé</span>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}

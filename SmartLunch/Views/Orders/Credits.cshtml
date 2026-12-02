@@ -1,0 +1,62 @@
+@model SmartLunch.Models.ViewModels.ParentCreditsViewModel
+
+@{
+    ViewData["Title"] = "Mes crédits";
+}
+
+<div class="sl-page-head">
+    <div>
+        <h1 class="sl-page-title">Crédits du compte</h1>
+        <p class="sl-page-subtitle">Les remboursements d'annulation sont automatiquement crédités ici pour vos prochaines commandes.</p>
+    </div>
+    <div class="sl-stat-card" style="min-width: 210px;">
+        <div class="sl-stat-label">Solde disponible</div>
+        <div class="sl-stat-value" style="color: var(--sl-success);">@Model.Balance.ToString("C2")</div>
+    </div>
+</div>
+
+@if (!Model.Transactions.Any())
+{
+    <div class="sl-surface p-5 text-center text-secondary">
+        Aucune transaction de crédit enregistrée.
+    </div>
+}
+else
+{
+    <div class="sl-table-wrap">
+        <div class="table-responsive">
+            <table class="sl-table">
+                <thead>
+                    <tr>
+                        <th>Date</th>
+                        <th>Type</th>
+                        <th>Description</th>
+                        <th class="text-end">Montant</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var tx in Model.Transactions)
+                    {
+                        <tr>
+                            <td class="sl-mono small text-secondary">@tx.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</td>
+                            <td>
+                                @if (tx.Type == "Added")
+                                {
+                                    <span class="sl-pill sl-pill-success">Crédit ajouté</span>
+                                }
+                                else
+                                {
+                                    <span class="sl-pill sl-pill-neutral">Crédit utilisé</span>
+                                }
+                            </td>
+                            <td>@tx.Description</td>
+                            <td class="text-end sl-mono fw-semibold" style="color: @(tx.Type == "Added" ? "var(--sl-success)" : "var(--sl-danger)");">
+                                @(tx.Type == "Added" ? "+" : "-")@tx.Amount.ToString("C2")
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}

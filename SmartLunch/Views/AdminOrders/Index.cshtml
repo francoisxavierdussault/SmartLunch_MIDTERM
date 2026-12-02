@@ -1,0 +1,124 @@
+@model SmartLunch.Models.ViewModels.AdminDailyReportViewModel
+
+@{
+    ViewData["Title"] = "Commandes du jour";
+    var culture = new System.Globalization.CultureInfo("fr-CA");
+    string formattedDate = Model.SelectedDate.ToString("dddd d MMMM yyyy", culture);
+}
+
+<div class="sl-page-head">
+    <div>
+        <h1 class="sl-page-title">Commandes du jour</h1>
+        <p class="sl-page-subtitle text-capitalize">@formattedDate</p>
+    </div>
+
+    <form method="get" class="d-flex align-items-center gap-2">
+        <input type="date" id="dateSelect" name="date" class="form-control form-control-sm sl-mono" value="@Model.SelectedDate.ToString("yyyy-MM-dd")" onchange="this.form.submit()" />
+        <button type="submit" class="btn btn-outline-secondary btn-sm">Actualiser</button>
+    </form>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-md-4">
+        <div class="sl-stat-card h-100">
+            <div class="sl-stat-label">Total repas actifs</div>
+            <div class="sl-stat-value">@Model.TotalOrders</div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="sl-stat-card h-100">
+            <div class="sl-stat-label">Portions supplémentaires</div>
+            <div class="sl-stat-value">@Model.TotalExtraPortions</div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="sl-stat-card h-100">
+            <div class="sl-stat-label">Plats distincts</div>
+            <div class="sl-stat-value">@Model.MealCounts.Count</div>
+        </div>
+    </div>
+</div>
+
+<div class="sl-surface p-4 mb-4">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h5 class="mb-0">Synthèse pour la cuisine</h5>
+        <span class="sl-pill sl-pill-brand sl-mono">@Model.SelectedDate.ToString("dd/MM/yyyy")</span>
+    </div>
+
+    @if (!Model.MealCounts.Any())
+    {
+        <p class="text-secondary small mb-0">Aucun repas à préparer pour cette date.</p>
+    }
+    else
+    {
+        <div class="row g-2">
+            @foreach (var count in Model.MealCounts)
+            {
+                <div class="col-md-4">
+                    <div class="p-3 rounded-3 d-flex justify-content-between align-items-center" style="background-color: var(--sl-bg); border: 1px solid var(--sl-border);">
+                        <span class="small fw-medium pe-2">@count.Key</span>
+                        <span class="sl-pill sl-pill-brand sl-mono">@count.Value</span>
+                    </div>
+                </div>
+            }
+        </div>
+    }
+</div>
+
+<div class="sl-table-wrap">
+    <div class="px-4 py-3 border-bottom d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <h5 class="mb-0">Détail par élève</h5>
+        @if (Model.Orders.Any())
+        {
+            <a asp-action="EmergencyCancel" asp-route-date="@Model.SelectedDate.ToString("yyyy-MM-dd")" class="btn btn-outline-danger btn-sm">
+                Fermeture exceptionnelle
+            </a>
+        }
+    </div>
+
+    @if (!Model.Orders.Any())
+    {
+        <div class="p-5 text-center text-secondary small">
+            Aucune commande active pour cette date.
+        </div>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="sl-table">
+                <thead>
+                    <tr>
+                        <th>Nom</th>
+                        <th>Prénom</th>
+                        <th>Classe</th>
+                        <th>Repas commandé</th>
+                        <th>Portion supplémentaire</th>
+                        <th class="text-end">Total</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var order in Model.Orders)
+                    {
+                        <tr>
+                            <td class="fw-semibold">@order.Child.LastName</td>
+                            <td>@order.Child.FirstName</td>
+                            <td><span class="sl-pill sl-pill-neutral sl-mono">@order.Child.ClassNumber</span></td>
+                            <td>@order.Meal.Name</td>
+                            <td>
+                                @if (order.HasExtraPortion)
+                                {
+                                    <span class="sl-pill sl-pill-brand">Oui</span>
+                                }
+                                else
+                                {
+                                    <span class="text-secondary small">Non</span>
+                                }
+                            </td>
+                            <td class="text-end sl-mono fw-semibold">@order.TotalPrice.ToString("C2")</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>

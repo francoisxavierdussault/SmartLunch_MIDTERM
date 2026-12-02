@@ -1,0 +1,58 @@
+@model SmartLunch.Models.ViewModels.EmergencyCancelViewModel
+
+@{
+    ViewData["Title"] = "Fermeture exceptionnelle";
+}
+
+<div class="row justify-content-center">
+    <div class="col-lg-7">
+        <div class="sl-surface p-4 p-md-5">
+            <span class="sl-pill sl-pill-danger mb-2">Action irréversible</span>
+            <h2 class="h3 mb-1">Fermeture exceptionnelle</h2>
+            <p class="small text-secondary mb-4">Annule toutes les commandes actives du jour, crédite automatiquement chaque parent et ferme la date dans le calendrier.</p>
+
+            <div class="row g-2 mb-4">
+                <div class="col-sm-4">
+                    <div class="sl-stat-card text-center">
+                        <div class="sl-stat-label">Date</div>
+                        <div class="sl-mono fw-semibold">@Model.Date.ToString("dd/MM/yyyy")</div>
+                    </div>
+                </div>
+                <div class="col-sm-4">
+                    <div class="sl-stat-card text-center">
+                        <div class="sl-stat-label">Commandes</div>
+                        <div class="sl-mono fw-semibold" style="color: var(--sl-danger);">@Model.AffectedOrdersCount</div>
+                    </div>
+                </div>
+                <div class="col-sm-4">
+                    <div class="sl-stat-card text-center">
+                        <div class="sl-stat-label">À créditer</div>
+                        <div class="sl-mono fw-semibold" style="color: var(--sl-success);">@Model.TotalRefundAmount.ToString("C2")</div>
+                    </div>
+                </div>
+            </div>
+
+            <form asp-action="EmergencyCancel" method="post" onsubmit="return confirm('Confirmer la fermeture de cette journée et le remboursement de toutes les commandes actives ?');">
+                @Html.AntiForgeryToken()
+                <input type="hidden" asp-for="Date" />
+
+                <div class="mb-4">
+                    <label asp-for="Reason" class="form-label">Motif de fermeture</label>
+                    <input asp-for="Reason" class="form-control" required />
+                    <span asp-validation-for="Reason" class="text-danger small"></span>
+                </div>
+
+                <div class="d-flex justify-content-between pt-3 border-top">
+                    <a asp-action="Index" asp-route-date="@Model.Date.ToString("yyyy-MM-dd")" class="btn btn-outline-secondary">Annuler</a>
+                    <button type="submit" class="btn btn-danger px-4" @(Model.AffectedOrdersCount == 0 && Model.IsAlreadyClosed ? "disabled" : "")>
+                        Confirmer la fermeture
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

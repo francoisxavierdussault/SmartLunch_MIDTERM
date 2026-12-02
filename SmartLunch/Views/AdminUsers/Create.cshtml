@@ -1,0 +1,68 @@
+@model SmartLunch.Models.ViewModels.AdminCreateUserViewModel
+
+@{
+    ViewData["Title"] = "Créer un compte";
+}
+
+<div class="row justify-content-center">
+    <div class="col-lg-6">
+        <div class="sl-surface p-4 p-md-5">
+            <h2 class="h3 mb-1">Nouveau compte</h2>
+            <p class="small text-secondary mb-4">Créez un compte parent ou administrateur directement dans SmartLunch.</p>
+
+            <form asp-action="Create" method="post">
+                @Html.AntiForgeryToken()
+                <div asp-validation-summary="ModelOnly" class="text-danger small mb-3"></div>
+
+                <div class="mb-3">
+                    <label asp-for="FullName" class="form-label"></label>
+                    <input asp-for="FullName" class="form-control" placeholder="Sophie Gagnon" autofocus />
+                    <span asp-validation-for="FullName" class="text-danger small"></span>
+                </div>
+
+                <div class="mb-3">
+                    <label asp-for="Email" class="form-label"></label>
+                    <input asp-for="Email" class="form-control" placeholder="sophie.gagnon@exemple.com" />
+                    <span asp-validation-for="Email" class="text-danger small"></span>
+                </div>
+
+                <div class="mb-3">
+                    <label asp-for="Password" class="form-label"></label>
+                    <input asp-for="Password" class="form-control" placeholder="Minimum 4 caractères" />
+                    <span asp-validation-for="Password" class="text-danger small"></span>
+                </div>
+
+                <div class="row g-3 mb-4">
+                    <div class="col-md-6">
+                        <label asp-for="Role" class="form-label"></label>
+                        <select asp-for="Role" class="form-select" id="roleSelect" onchange="toggleCreditField()">
+                            <option value="Parent">Parent</option>
+                            <option value="Administrator">Administrateur</option>
+                        </select>
+                    </div>
+                    <div class="col-md-6" id="creditGroup">
+                        <label asp-for="InitialCredit" class="form-label"></label>
+                        <input asp-for="InitialCredit" type="number" step="0.50" min="0" class="form-control sl-mono" />
+                        <span asp-validation-for="InitialCredit" class="text-danger small"></span>
+                    </div>
+                </div>
+
+                <div class="d-flex justify-content-between pt-3 border-top">
+                    <a asp-action="Index" class="btn btn-outline-secondary">Annuler</a>
+                    <button type="submit" class="btn btn-primary px-4">Créer le compte</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script>
+        function toggleCreditField() {
+            const isAdmin = document.getElementById('roleSelect').value === 'Administrator';
+            document.getElementById('creditGroup').classList.toggle('d-none', isAdmin);
+        }
+        document.addEventListener('DOMContentLoaded', toggleCreditField);
+    </script>
+}
