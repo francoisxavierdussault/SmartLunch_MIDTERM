@@ -1,0 +1,19 @@
+@{
+    ViewData["Title"] = "Confirmation du courriel";
+    var statusMessage = ViewData["StatusMessage"] as string ?? "Une erreur est survenue lors de la vérification du courriel.";
+}
+
+<div class="row justify-content-center py-4">
+    <div class="col-md-6 col-lg-5">
+        <div class="sl-surface p-4 p-md-5 text-center">
+            <h1 class="h3 mb-2">Vérification du courriel</h1>
+            <div class="alert alert-danger text-start my-4">
+                @statusMessage
+            </div>
+            <div class="d-flex flex-wrap justify-content-center gap-2">
+                <a asp-action="ResendEmailConfirmation" class="btn btn-primary">Demander un nouveau lien</a>
+                <a asp-action="Login" class="btn btn-outline-secondary">Retour à la connexion</a>
+            </div>
+        </div>
+    </div>
+</div>

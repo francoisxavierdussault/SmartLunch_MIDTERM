@@ -43,3 +43,20 @@ public class RegisterViewModel
     [Display(Name = "Rôle")]
     public string Role { get; set; } = "Parent";
 }
+
+public class RegisterConfirmationViewModel
+{
+    public string Email { get; set; } = string.Empty;
+    public bool IsResendConfigured { get; set; }
+    public bool UsedDevFallback { get; set; }
+    public string? DevVerificationUrl { get; set; }
+    public string? DeliveryError { get; set; }
+}
+
+public class ResendEmailConfirmationViewModel
+{
+    [Required(ErrorMessage = "Le courriel est requis.")]
+    [EmailAddress(ErrorMessage = "Format de courriel invalide.")]
+    [Display(Name = "Courriel")]
+    public string Email { get; set; } = string.Empty;
+}
