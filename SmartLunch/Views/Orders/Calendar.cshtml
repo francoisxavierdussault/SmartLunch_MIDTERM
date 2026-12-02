@@ -13,6 +13,16 @@
 
 <div class="sl-page-head">
     <div>
+        @if (!string.IsNullOrWhiteSpace(Model.SelectedSchoolName))
+        {
+            <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                <span class="sl-pill sl-pill-brand">@Model.SelectedSchoolName</span>
+                @if (!string.IsNullOrWhiteSpace(Model.SelectedSchoolCity))
+                {
+                    <span class="small text-secondary">@Model.SelectedSchoolCity</span>
+                }
+            </div>
+        }
         <h1 class="sl-page-title">Menus &amp; commandes</h1>
         <p class="sl-page-subtitle">Sélectionnez un repas par journée scolaire. Modifications permises avant 08 h 30 le jour même.</p>
     </div>

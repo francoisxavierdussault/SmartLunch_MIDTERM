@@ -7,9 +7,12 @@
 <div class="row justify-content-center">
     <div class="col-lg-7">
         <div class="sl-surface p-4 p-md-5">
-            <span class="sl-pill sl-pill-danger mb-2">Action irréversible</span>
+            <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                <span class="sl-pill sl-pill-danger">Action irréversible</span>
+                <span class="sl-pill sl-pill-brand">@Model.SchoolName</span>
+            </div>
             <h2 class="h3 mb-1">Fermeture exceptionnelle</h2>
-            <p class="small text-secondary mb-4">Annule toutes les commandes actives du jour, crédite automatiquement chaque parent et ferme la date dans le calendrier.</p>
+            <p class="small text-secondary mb-4">Annule toutes les commandes actives du jour pour <strong>@Model.SchoolName</strong>, crédite automatiquement chaque parent et ferme la date dans le calendrier de cette école.</p>
 
             <div class="row g-2 mb-4">
                 <div class="col-sm-4">
@@ -34,6 +37,7 @@
 
             <form asp-action="EmergencyCancel" method="post" onsubmit="return confirm('Confirmer la fermeture de cette journée et le remboursement de toutes les commandes actives ?');">
                 @Html.AntiForgeryToken()
+                <input type="hidden" asp-for="SchoolId" />
                 <input type="hidden" asp-for="Date" />
 
                 <div class="mb-4">

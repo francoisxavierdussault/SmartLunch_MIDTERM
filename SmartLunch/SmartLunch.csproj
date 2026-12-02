@@ -16,4 +16,10 @@
         <PackageReference Include="Resend" Version="0.29.0" />
     </ItemGroup>
 
+    <ItemGroup>
+        <Content Update="Data\greater-montreal-primary-schools.json">
+            <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+        </Content>
+    </ItemGroup>
+
 </Project>

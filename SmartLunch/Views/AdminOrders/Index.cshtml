@@ -8,11 +8,27 @@
 
 <div class="sl-page-head">
     <div>
+        <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+            <span class="sl-pill sl-pill-brand">@Model.SchoolName</span>
+            @if (!string.IsNullOrWhiteSpace(Model.SchoolCity))
+            {
+                <span class="small text-secondary">@Model.SchoolCity</span>
+            }
+        </div>
         <h1 class="sl-page-title">Commandes du jour</h1>
         <p class="sl-page-subtitle text-capitalize">@formattedDate</p>
     </div>
 
-    <form method="get" class="d-flex align-items-center gap-2">
+    <form method="get" class="d-flex flex-wrap align-items-center gap-2">
+        @if (Model.IsSuperAdmin && Model.QuickSchools.Any())
+        {
+            <select name="schoolId" class="form-select form-select-sm" style="max-width: 240px;" onchange="this.form.submit()">
+                @foreach (var s in Model.QuickSchools)
+                {
+                    <option value="@s.Id" selected="@(s.Id == Model.SchoolId)">@s.Name (@s.City)</option>
+                }
+            </select>
+        }
         <input type="date" id="dateSelect" name="date" class="form-control form-control-sm sl-mono" value="@Model.SelectedDate.ToString("yyyy-MM-dd")" onchange="this.form.submit()" />
         <button type="submit" class="btn btn-outline-secondary btn-sm">Actualiser</button>
     </form>
@@ -70,7 +86,7 @@
         <h5 class="mb-0">Détail par élève</h5>
         @if (Model.Orders.Any())
         {
-            <a asp-action="EmergencyCancel" asp-route-date="@Model.SelectedDate.ToString("yyyy-MM-dd")" class="btn btn-outline-danger btn-sm">
+            <a asp-action="EmergencyCancel" asp-route-date="@Model.SelectedDate.ToString("yyyy-MM-dd")" asp-route-schoolId="@(Model.IsSuperAdmin ? Model.SchoolId : null)" class="btn btn-outline-danger btn-sm">
                 Fermeture exceptionnelle
             </a>
         }

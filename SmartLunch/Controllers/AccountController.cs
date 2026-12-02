@@ -15,19 +15,29 @@ public class AccountController : Controller
     private readonly RoleManager<IdentityRole> _roleManager;
     private readonly IPasswordHasher<ApplicationUser> _passwordHasher;
     private readonly IEmailService _emailService;
+    private readonly ISchoolService _schoolService;
 
     public AccountController(
         SignInManager<ApplicationUser> signInManager,
         UserManager<ApplicationUser> userManager,
         RoleManager<IdentityRole> roleManager,
         IPasswordHasher<ApplicationUser> passwordHasher,
-        IEmailService emailService)
+        IEmailService emailService,
+        ISchoolService schoolService)
     {
         _signInManager = signInManager;
         _userManager = userManager;
         _roleManager = roleManager;
         _passwordHasher = passwordHasher;
         _emailService = emailService;
+        _schoolService = schoolService;
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> SearchSchools(string? q, string? city, string? sector)
+    {
+        var schools = await _schoolService.SearchActiveSchoolsAsync(q, city, sector, limit: 40);
+        return Json(schools);
     }
 
     [HttpGet]
@@ -64,6 +74,10 @@ public class AccountController : Controller
                 }
 
                 var roles = await _userManager.GetRolesAsync(user);
+                if (roles.Contains("SuperAdmin"))
+                {
+                    return RedirectToAction("Index", "AdminSchools");
+                }
                 if (roles.Contains("Administrator"))
                 {
                     return RedirectToAction("Index", "AdminOrders");
@@ -91,15 +105,36 @@ public class AccountController : Controller
     }
 
     [HttpGet]
-    public IActionResult Register()
+    public async Task<IActionResult> Register()
     {
-        return View(new RegisterViewModel());
+        var model = new RegisterViewModel
+        {
+            AvailableCities = await _schoolService.GetDistinctCitiesAsync()
+        };
+        return View(model);
     }
 
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Register(RegisterViewModel model)
     {
+        model.AvailableCities = await _schoolService.GetDistinctCitiesAsync();
+
+        School? selectedSchool = null;
+        if (model.SchoolId.HasValue && model.SchoolId.Value > 0)
+        {
+            selectedSchool = await _schoolService.GetSchoolByIdAsync(model.SchoolId.Value);
+            if (selectedSchool == null || !selectedSchool.IsActive)
+            {
+                ModelState.AddModelError(nameof(model.SchoolId), "L'école sélectionnée est invalide ou inactive.");
+            }
+            else
+            {
+                model.SelectedSchoolName = selectedSchool.Name;
+                model.SelectedSchoolDetails = $"{selectedSchool.SchoolBoard} · {selectedSchool.City}";
+            }
+        }
+
         if (!ModelState.IsValid)
         {
             return View(model);
@@ -118,7 +153,8 @@ public class AccountController : Controller
             Email = email,
             FullName = model.FullName.Trim(),
             EmailConfirmed = false,
-            CreditBalance = 0.00m
+            CreditBalance = 0.00m,
+            SchoolId = selectedSchool!.Id
         };
 
         var result = await _userManager.CreateAsync(user, model.Password);

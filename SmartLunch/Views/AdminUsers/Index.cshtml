@@ -6,10 +6,37 @@
 
 <div class="sl-page-head">
     <div>
+        @if (!string.IsNullOrWhiteSpace(Model.ScopeSchoolName))
+        {
+            <span class="sl-pill sl-pill-brand mb-1">@Model.ScopeSchoolName</span>
+        }
+        else if (Model.IsSuperAdmin)
+        {
+            <span class="sl-pill sl-pill-danger mb-1">Toutes les écoles (SuperAdmin)</span>
+        }
         <h1 class="sl-page-title">Gestion des comptes</h1>
-        <p class="sl-page-subtitle">Créez et gérez les comptes parents et administrateurs enregistrés dans la base de données.</p>
+        <p class="sl-page-subtitle">
+            @(Model.IsSuperAdmin
+                ? "Gérez les parents, directeurs d'écoles et comptes SuperAdmin sur l'ensemble du réseau."
+                : "Créez et gérez les comptes parents et administrateurs de votre école.")
+        </p>
     </div>
-    <a asp-action="Create" class="btn btn-primary">Nouveau compte</a>
+
+    <div class="d-flex flex-wrap align-items-center gap-2">
+        @if (Model.IsSuperAdmin && Model.QuickSchools.Any())
+        {
+            <form method="get" class="d-inline-flex align-items-center gap-1">
+                <select name="schoolId" class="form-select form-select-sm" style="max-width: 240px;" onchange="this.form.submit()">
+                    <option value="">Toutes les écoles</option>
+                    @foreach (var s in Model.QuickSchools)
+                    {
+                        <option value="@s.Id" selected="@(Model.FilterSchoolId == s.Id)">@s.Name (@s.City)</option>
+                    }
+                </select>
+            </form>
+        }
+        <a asp-action="Create" asp-route-schoolId="@Model.FilterSchoolId" class="btn btn-primary">Nouveau compte</a>
+    </div>
 </div>
 
 <div class="sl-table-wrap">
@@ -20,6 +47,7 @@
                     <th>Nom complet</th>
                     <th>Courriel</th>
                     <th>Rôle</th>
+                    <th>École primaire</th>
                     <th>Enfants</th>
                     <th>Crédits</th>
                     <th class="text-end">Actions</th>
@@ -32,13 +60,28 @@
                         <td class="fw-semibold">@user.FullName</td>
                         <td class="sl-mono small text-secondary">@user.Email</td>
                         <td>
-                            @if (user.Role == "Administrator")
+                            @if (user.Role == "SuperAdmin")
                             {
-                                <span class="sl-pill sl-pill-danger">Admin</span>
+                                <span class="sl-pill sl-pill-danger">SuperAdmin</span>
+                            }
+                            else if (user.Role == "Administrator")
+                            {
+                                <span class="sl-pill sl-pill-accent">Directeur</span>
                             }
                             else
                             {
                                 <span class="sl-pill sl-pill-brand">Parent</span>
+                            }
+                        </td>
+                        <td class="small">
+                            @if (!string.IsNullOrWhiteSpace(user.SchoolName))
+                            {
+                                <div class="fw-medium">@user.SchoolName</div>
+                                <div class="text-muted" style="font-size: 0.74rem;">@user.SchoolCity</div>
+                            }
+                            else
+                            {
+                                <span class="text-muted">Réseau complet</span>
                             }
                         </td>
                         <td class="sl-mono">@(user.Role == "Parent" ? user.ChildrenCount.ToString() : "—")</td>

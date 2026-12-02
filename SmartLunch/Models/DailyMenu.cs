@@ -3,6 +3,10 @@ namespace SmartLunch.Models;
 public class DailyMenu
 {
     public int Id { get; set; }
+
+    public int SchoolId { get; set; }
+    public School School { get; set; } = null!;
+
     public DateOnly MenuDate { get; set; }
     public bool IsClosed { get; set; }
 

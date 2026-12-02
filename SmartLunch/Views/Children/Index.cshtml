@@ -27,6 +27,7 @@ else
                 <thead>
                     <tr>
                         <th>Élève</th>
+                        <th>École</th>
                         <th>Classe</th>
                         <th>Allergies alimentaires</th>
                         <th>Préférences</th>
@@ -38,6 +39,7 @@ else
                     {
                         <tr>
                             <td class="fw-semibold">@child.FirstName @child.LastName</td>
+                            <td class="small text-secondary">@(child.School?.Name ?? "—")</td>
                             <td><span class="sl-pill sl-pill-neutral sl-mono">@child.ClassNumber</span></td>
                             <td>
                                 @if (child.ChildAllergies.Any())

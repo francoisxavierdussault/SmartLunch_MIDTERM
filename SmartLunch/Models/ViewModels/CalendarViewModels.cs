@@ -11,6 +11,8 @@ public class ParentCalendarViewModel
     public string MonthName { get; set; } = string.Empty;
 
     public decimal ParentBalance { get; set; }
+    public string? SelectedSchoolName { get; set; }
+    public string? SelectedSchoolCity { get; set; }
     public List<string> ChildAllergies { get; set; } = new();
     public List<List<CalendarDayItemViewModel>> Weeks { get; set; } = new();
 }

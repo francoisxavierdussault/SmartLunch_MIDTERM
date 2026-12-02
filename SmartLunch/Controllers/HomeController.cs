@@ -22,6 +22,10 @@ public class HomeController : Controller
             if (user != null)
             {
                 var roles = await _userManager.GetRolesAsync(user);
+                if (roles.Contains("SuperAdmin"))
+                {
+                    return RedirectToAction("Index", "AdminSchools");
+                }
                 if (roles.Contains("Administrator"))
                 {
                     return RedirectToAction("Index", "AdminOrders");

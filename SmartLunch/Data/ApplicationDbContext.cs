@@ -11,6 +11,7 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
     {
     }
 
+    public DbSet<School> Schools { get; set; } = null!;
     public DbSet<Child> Children { get; set; } = null!;
     public DbSet<Allergy> Allergies { get; set; } = null!;
     public DbSet<ChildAllergy> ChildAllergies { get; set; } = null!;
@@ -36,15 +37,40 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
         builder.Entity<DailyMenuMeal>()
             .HasKey(dmm => new { dmm.DailyMenuId, dmm.MealId });
 
+        // Un seul menu quotidien par école et par date
         builder.Entity<DailyMenu>()
-            .HasIndex(dm => dm.MenuDate)
+            .HasIndex(dm => new { dm.SchoolId, dm.MenuDate })
             .IsUnique();
 
+        builder.Entity<School>()
+            .HasIndex(s => s.City);
+
+        builder.Entity<School>()
+            .HasIndex(s => s.Name);
+
         // Relations
+        builder.Entity<ApplicationUser>()
+            .HasOne(u => u.School)
+            .WithMany(s => s.Users)
+            .HasForeignKey(u => u.SchoolId)
+            .OnDelete(DeleteBehavior.SetNull);
+
         builder.Entity<Child>()
             .HasOne(c => c.Parent)
             .WithMany(u => u.Children)
             .HasForeignKey(c => c.ParentId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        builder.Entity<Child>()
+            .HasOne(c => c.School)
+            .WithMany(s => s.Children)
+            .HasForeignKey(c => c.SchoolId)
+            .OnDelete(DeleteBehavior.SetNull);
+
+        builder.Entity<DailyMenu>()
+            .HasOne(dm => dm.School)
+            .WithMany(s => s.DailyMenus)
+            .HasForeignKey(dm => dm.SchoolId)
             .OnDelete(DeleteBehavior.Cascade);
 
         builder.Entity<ChildAllergy>()

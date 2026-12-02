@@ -7,6 +7,9 @@ public class Child
     public string ParentId { get; set; } = string.Empty;
     public ApplicationUser Parent { get; set; } = null!;
 
+    public int? SchoolId { get; set; }
+    public School? School { get; set; }
+
     public string FirstName { get; set; } = string.Empty;
     public string LastName { get; set; } = string.Empty;
     public string ClassNumber { get; set; } = string.Empty;

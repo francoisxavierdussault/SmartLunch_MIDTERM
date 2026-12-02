@@ -8,10 +8,10 @@ namespace SmartLunch.Services;
 
 public interface IMenuService
 {
-    Task<AdminMenusIndexViewModel> GetMonthMenusAsync(int month, int year);
-    Task<AdminPlanMenuViewModel> BuildPlanFormAsync(DateOnly date);
-    Task<(bool Success, string? Error)> SavePlanAsync(AdminPlanMenuViewModel model);
-    Task<(bool Success, string Message)> GenerateMonthAsync(int month, int year);
+    Task<AdminMenusIndexViewModel> GetMonthMenusAsync(int schoolId, int month, int year);
+    Task<AdminPlanMenuViewModel> BuildPlanFormAsync(int schoolId, DateOnly date);
+    Task<(bool Success, string? Error)> SavePlanAsync(int schoolId, AdminPlanMenuViewModel model);
+    Task<(bool Success, string Message)> GenerateMonthAsync(int schoolId, int month, int year);
 }
 
 public class MenuService : IMenuService
@@ -23,11 +23,17 @@ public class MenuService : IMenuService
         _context = context;
     }
 
-    public async Task<AdminMenusIndexViewModel> GetMonthMenusAsync(int month, int year)
+    public async Task<AdminMenusIndexViewModel> GetMonthMenusAsync(int schoolId, int month, int year)
     {
+        var school = await _context.Schools
+            .AsNoTracking()
+            .Where(s => s.Id == schoolId)
+            .Select(s => new { s.Name, s.City })
+            .FirstOrDefaultAsync();
+
         var dailyMenus = await _context.DailyMenus
             .AsNoTracking()
-            .Where(dm => dm.MenuDate.Year == year && dm.MenuDate.Month == month)
+            .Where(dm => dm.SchoolId == schoolId && dm.MenuDate.Year == year && dm.MenuDate.Month == month)
             .Include(dm => dm.DailyMenuMeals)
                 .ThenInclude(dmm => dmm.Meal)
             .OrderBy(dm => dm.MenuDate)
@@ -36,6 +42,9 @@ public class MenuService : IMenuService
         var culture = new CultureInfo("fr-CA");
         return new AdminMenusIndexViewModel
         {
+            SchoolId = schoolId,
+            SchoolName = school?.Name ?? "École",
+            SchoolCity = school?.City ?? string.Empty,
             Month = month,
             Year = year,
             MonthName = culture.DateTimeFormat.GetMonthName(month),
@@ -43,12 +52,18 @@ public class MenuService : IMenuService
         };
     }
 
-    public async Task<AdminPlanMenuViewModel> BuildPlanFormAsync(DateOnly date)
+    public async Task<AdminPlanMenuViewModel> BuildPlanFormAsync(int schoolId, DateOnly date)
     {
+        var schoolName = await _context.Schools
+            .AsNoTracking()
+            .Where(s => s.Id == schoolId)
+            .Select(s => s.Name)
+            .FirstOrDefaultAsync() ?? "École";
+
         var existingMenu = await _context.DailyMenus
             .AsNoTracking()
             .Include(dm => dm.DailyMenuMeals)
-            .FirstOrDefaultAsync(dm => dm.MenuDate == date);
+            .FirstOrDefaultAsync(dm => dm.SchoolId == schoolId && dm.MenuDate == date);
 
         var availableMeals = await _context.Meals
             .AsNoTracking()
@@ -59,6 +74,8 @@ public class MenuService : IMenuService
 
         return new AdminPlanMenuViewModel
         {
+            SchoolId = schoolId,
+            SchoolName = schoolName,
             DailyMenuId = existingMenu?.Id,
             MenuDate = date,
             IsClosed = existingMenu?.IsClosed ?? false,
@@ -69,8 +86,15 @@ public class MenuService : IMenuService
         };
     }
 
-    public async Task<(bool Success, string? Error)> SavePlanAsync(AdminPlanMenuViewModel model)
+    public async Task<(bool Success, string? Error)> SavePlanAsync(int schoolId, AdminPlanMenuViewModel model)
     {
+        model.SchoolId = schoolId;
+        model.SchoolName = await _context.Schools
+            .AsNoTracking()
+            .Where(s => s.Id == schoolId)
+            .Select(s => s.Name)
+            .FirstOrDefaultAsync() ?? "École";
+
         model.AvailableMeals = await _context.Meals
             .AsNoTracking()
             .OrderBy(m => m.Name)
@@ -95,12 +119,13 @@ public class MenuService : IMenuService
 
         var dailyMenu = await _context.DailyMenus
             .Include(dm => dm.DailyMenuMeals)
-            .FirstOrDefaultAsync(dm => dm.MenuDate == model.MenuDate);
+            .FirstOrDefaultAsync(dm => dm.SchoolId == schoolId && dm.MenuDate == model.MenuDate);
 
         if (dailyMenu == null)
         {
             dailyMenu = new DailyMenu
             {
+                SchoolId = schoolId,
                 MenuDate = model.MenuDate,
                 IsClosed = model.IsClosed
             };
@@ -128,7 +153,7 @@ public class MenuService : IMenuService
         return (true, null);
     }
 
-    public async Task<(bool Success, string Message)> GenerateMonthAsync(int month, int year)
+    public async Task<(bool Success, string Message)> GenerateMonthAsync(int schoolId, int month, int year)
     {
         var allMeals = await _context.Meals.AsNoTracking().ToListAsync();
         if (allMeals.Count < 3)
@@ -139,13 +164,13 @@ public class MenuService : IMenuService
         int daysInMonth = DateTime.DaysInMonth(year, month);
         var existingDates = await _context.DailyMenus
             .AsNoTracking()
-            .Where(dm => dm.MenuDate.Year == year && dm.MenuDate.Month == month)
+            .Where(dm => dm.SchoolId == schoolId && dm.MenuDate.Year == year && dm.MenuDate.Month == month)
             .Select(dm => dm.MenuDate)
             .ToHashSetAsync();
 
         await using var transaction = await _context.Database.BeginTransactionAsync();
 
-        var rng = new Random(year * 100 + month);
+        var rng = new Random(year * 100 + month + schoolId * 31);
         int createdCount = 0;
 
         for (int day = 1; day <= daysInMonth; day++)
@@ -158,6 +183,7 @@ public class MenuService : IMenuService
 
             var dailyMenu = new DailyMenu
             {
+                SchoolId = schoolId,
                 MenuDate = menuDate,
                 IsClosed = false
             };
@@ -177,7 +203,7 @@ public class MenuService : IMenuService
         await transaction.CommitAsync();
 
         return (true, createdCount > 0
-            ? $"{createdCount} journée(s) scolaire(s) planifiée(s) automatiquement."
-            : "Toutes les journées de ce mois sont déjà planifiées.");
+            ? $"{createdCount} journée(s) scolaire(s) planifiée(s) automatiquement pour cette école."
+            : "Toutes les journées de ce mois sont déjà planifiées pour cette école.");
     }
 }

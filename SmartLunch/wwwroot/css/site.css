@@ -833,3 +833,44 @@ h1, h2, h3, h4, h5, h6 {
   color: #ffffff;
 }
 
+/* Sélecteur d'école primaire (Grand Montréal) */
+.sl-school-selected {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.8rem 1rem;
+  border-radius: var(--sl-radius-sm);
+  background-color: var(--sl-success-soft);
+  border: 1.5px solid var(--sl-success-border);
+}
+
+.sl-school-results {
+  max-height: 240px;
+  overflow-y: auto;
+  border: 1px solid var(--sl-border-strong);
+  border-radius: var(--sl-radius-sm);
+  background-color: var(--sl-surface);
+}
+
+.sl-school-option {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 0.65rem 0.85rem;
+  border: none;
+  border-bottom: 1px solid #f0eee8;
+  background-color: var(--sl-surface);
+  cursor: pointer;
+  transition: background-color 0.12s ease;
+}
+
+.sl-school-option:last-child {
+  border-bottom: none;
+}
+
+.sl-school-option:hover {
+  background-color: var(--sl-brand-soft);
+}
+
+

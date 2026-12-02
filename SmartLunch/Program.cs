@@ -52,6 +52,7 @@ builder.Services.AddScoped<IEmailService, ResendEmailService>();
 
 builder.Services.Configure<PaymentOptions>(builder.Configuration.GetSection("Payments"));
 
+builder.Services.AddScoped<ISchoolService, SchoolService>();
 builder.Services.AddScoped<IChildService, ChildService>();
 builder.Services.AddScoped<IOrderService, OrderService>();
 builder.Services.AddScoped<ICreditTopUpService, CreditTopUpService>();

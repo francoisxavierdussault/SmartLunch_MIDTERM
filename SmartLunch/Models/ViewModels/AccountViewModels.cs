@@ -40,8 +40,17 @@ public class RegisterViewModel
     [Compare("Password", ErrorMessage = "Les deux mots de passe ne correspondent pas.")]
     public string ConfirmPassword { get; set; } = string.Empty;
 
-    [Display(Name = "Rôle")]
+    [Display(Name = "Type de compte")]
     public string Role { get; set; } = "Parent";
+
+    [Required(ErrorMessage = "Veuillez sélectionner votre école primaire.")]
+    [Range(1, int.MaxValue, ErrorMessage = "Veuillez sélectionner une école primaire valide.")]
+    [Display(Name = "École primaire")]
+    public int? SchoolId { get; set; }
+
+    public string? SelectedSchoolName { get; set; }
+    public string? SelectedSchoolDetails { get; set; }
+    public List<string> AvailableCities { get; set; } = new();
 }
 
 public class RegisterConfirmationViewModel

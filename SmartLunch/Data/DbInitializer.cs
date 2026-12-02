@@ -1,3 +1,5 @@
+using System.Data;
+using System.Text.Json;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using SmartLunch.Models;
@@ -6,6 +8,20 @@ namespace SmartLunch.Data;
 
 public static class DbInitializer
 {
+    private const string DefaultPrimarySchoolMeqCode = "762032"; // École Saint-Jean-Baptiste-de-la-Salle (Montréal)
+    private const string SecondDemoSchoolMeqCode = "763117";     // École Sainte-Catherine-Labouré (Montréal / LaSalle)
+
+    private sealed class SchoolSeedRecord
+    {
+        public string MeqCode { get; set; } = string.Empty;
+        public string Name { get; set; } = string.Empty;
+        public string SchoolBoard { get; set; } = string.Empty;
+        public string Sector { get; set; } = "Public";
+        public string City { get; set; } = string.Empty;
+        public string Address { get; set; } = string.Empty;
+        public string PostalCode { get; set; } = string.Empty;
+    }
+
     public static async Task InitializeAsync(IServiceProvider serviceProvider)
     {
         var context = serviceProvider.GetRequiredService<ApplicationDbContext>();
@@ -14,26 +30,25 @@ public static class DbInitializer
 
         await context.Database.EnsureCreatedAsync();
 
-        // Assure la création de la table CreditTopUpOrders sur une base SQLite existante
-        await context.Database.ExecuteSqlRawAsync("""
-            CREATE TABLE IF NOT EXISTS "CreditTopUpOrders" (
-                "Id" INTEGER NOT NULL CONSTRAINT "PK_CreditTopUpOrders" PRIMARY KEY AUTOINCREMENT,
-                "ParentId" TEXT NOT NULL,
-                "ReferenceCode" TEXT NOT NULL,
-                "Amount" TEXT NOT NULL,
-                "PaymentProvider" TEXT NOT NULL,
-                "Status" TEXT NOT NULL,
-                "IsDevValidated" INTEGER NOT NULL,
-                "CreatedAt" TEXT NOT NULL,
-                "CompletedAt" TEXT NULL,
-                CONSTRAINT "FK_CreditTopUpOrders_AspNetUsers_ParentId" FOREIGN KEY ("ParentId") REFERENCES "AspNetUsers" ("Id") ON DELETE CASCADE
-            );
-            CREATE UNIQUE INDEX IF NOT EXISTS "IX_CreditTopUpOrders_ReferenceCode" ON "CreditTopUpOrders" ("ReferenceCode");
-            CREATE INDEX IF NOT EXISTS "IX_CreditTopUpOrders_ParentId" ON "CreditTopUpOrders" ("ParentId");
-            """);
+        // Mise à niveau sécurisée et idempotente d'une base SQLite existante
+        await EnsureIncrementalSchemaAsync(context);
 
-        // Rôles
-        string[] roles = ["Administrator", "Parent"];
+        // 1. Semence de toutes les écoles primaires du Grand Montréal (données officielles MEQ)
+        await SeedGreaterMontrealSchoolsAsync(context);
+
+        var defaultSchool = await context.Schools
+            .FirstOrDefaultAsync(s => s.MeqCode == DefaultPrimarySchoolMeqCode)
+            ?? await context.Schools.OrderBy(s => s.Id).FirstAsync();
+
+        var secondSchool = await context.Schools
+            .FirstOrDefaultAsync(s => s.MeqCode == SecondDemoSchoolMeqCode)
+            ?? await context.Schools.Where(s => s.Id != defaultSchool.Id).OrderBy(s => s.Id).FirstOrDefaultAsync();
+
+        // Assure la colonne SchoolId sur DailyMenus avec la valeur par défaut de la 1re école
+        await EnsureDailyMenusSchoolColumnAsync(context, defaultSchool.Id);
+
+        // 2. Rôles
+        string[] roles = ["SuperAdmin", "Administrator", "Parent"];
         foreach (var role in roles)
         {
             if (!await roleManager.RoleExistsAsync(role))
@@ -42,7 +57,28 @@ public static class DbInitializer
             }
         }
 
-        // Comptes par défaut
+        // 3. Compte SuperAdmin (gestion globale des écoles)
+        const string superAdminEmail = "superadmin@smartlunch.com";
+        var superAdmin = await userManager.FindByEmailAsync(superAdminEmail);
+        if (superAdmin == null)
+        {
+            superAdmin = new ApplicationUser
+            {
+                UserName = superAdminEmail,
+                Email = superAdminEmail,
+                FullName = "Super Administrateur SmartLunch",
+                EmailConfirmed = true,
+                CreditBalance = 0.00m,
+                SchoolId = null
+            };
+            var res = await userManager.CreateAsync(superAdmin, "SuperAdmin123!");
+            if (res.Succeeded)
+            {
+                await userManager.AddToRoleAsync(superAdmin, "SuperAdmin");
+            }
+        }
+
+        // 4. Comptes par défaut rattachés à l'école de démonstration #1
         const string adminEmail = "admin@smartlunch.com";
         var adminUser = await userManager.FindByEmailAsync(adminEmail);
         if (adminUser == null)
@@ -53,12 +89,42 @@ public static class DbInitializer
                 Email = adminEmail,
                 FullName = "Directrice Salima",
                 EmailConfirmed = true,
-                CreditBalance = 0.00m
+                CreditBalance = 0.00m,
+                SchoolId = defaultSchool.Id
             };
             var result = await userManager.CreateAsync(adminUser, "Admin123!");
             if (result.Succeeded)
             {
                 await userManager.AddToRoleAsync(adminUser, "Administrator");
+            }
+        }
+        else if (!adminUser.SchoolId.HasValue)
+        {
+            adminUser.SchoolId = defaultSchool.Id;
+            await userManager.UpdateAsync(adminUser);
+        }
+
+        // 2e directeur d'école pour démontrer l'isolation par école
+        if (secondSchool != null)
+        {
+            const string admin2Email = "admin2@smartlunch.com";
+            var admin2User = await userManager.FindByEmailAsync(admin2Email);
+            if (admin2User == null)
+            {
+                admin2User = new ApplicationUser
+                {
+                    UserName = admin2Email,
+                    Email = admin2Email,
+                    FullName = "Directeur Marc-Antoine",
+                    EmailConfirmed = true,
+                    CreditBalance = 0.00m,
+                    SchoolId = secondSchool.Id
+                };
+                var res = await userManager.CreateAsync(admin2User, "Admin123!");
+                if (res.Succeeded)
+                {
+                    await userManager.AddToRoleAsync(admin2User, "Administrator");
+                }
             }
         }
 
@@ -72,7 +138,8 @@ public static class DbInitializer
                 Email = parentEmail,
                 FullName = "Jean Tremblay",
                 EmailConfirmed = true,
-                CreditBalance = 25.00m
+                CreditBalance = 25.00m,
+                SchoolId = defaultSchool.Id
             };
             var result = await userManager.CreateAsync(parentUser, "Parent123!");
             if (result.Succeeded)
@@ -90,6 +157,11 @@ public static class DbInitializer
                 await context.SaveChangesAsync();
             }
         }
+        else if (!parentUser.SchoolId.HasValue)
+        {
+            parentUser.SchoolId = defaultSchool.Id;
+            await userManager.UpdateAsync(parentUser);
+        }
 
         const string parent2Email = "marie.dubois@exemple.com";
         var parent2 = await userManager.FindByEmailAsync(parent2Email);
@@ -101,13 +173,19 @@ public static class DbInitializer
                 Email = parent2Email,
                 FullName = "Marie Dubois",
                 EmailConfirmed = true,
-                CreditBalance = 15.00m
+                CreditBalance = 15.00m,
+                SchoolId = defaultSchool.Id
             };
             var res = await userManager.CreateAsync(parent2, "Parent123!");
             if (res.Succeeded)
             {
                 await userManager.AddToRoleAsync(parent2, "Parent");
             }
+        }
+        else if (!parent2.SchoolId.HasValue)
+        {
+            parent2.SchoolId = defaultSchool.Id;
+            await userManager.UpdateAsync(parent2);
         }
 
         const string parent3Email = "marc.bouchard@exemple.com";
@@ -120,13 +198,39 @@ public static class DbInitializer
                 Email = parent3Email,
                 FullName = "Marc Bouchard",
                 EmailConfirmed = true,
-                CreditBalance = 0.00m
+                CreditBalance = 0.00m,
+                SchoolId = defaultSchool.Id
             };
             var res = await userManager.CreateAsync(parent3, "Parent123!");
             if (res.Succeeded)
             {
                 await userManager.AddToRoleAsync(parent3, "Parent");
             }
+        }
+        else if (!parent3.SchoolId.HasValue)
+        {
+            parent3.SchoolId = defaultSchool.Id;
+            await userManager.UpdateAsync(parent3);
+        }
+
+        // Rattache les comptes/enfants existants sans école (hors SuperAdmin) à l'école par défaut
+        var superAdminIds = await (
+            from ur in context.UserRoles
+            join r in context.Roles on ur.RoleId equals r.Id
+            where r.Name == "SuperAdmin"
+            select ur.UserId
+        ).ToHashSetAsync();
+
+        var unlinkedUsers = await context.Users
+            .Where(u => u.SchoolId == null)
+            .ToListAsync();
+        foreach (var u in unlinkedUsers.Where(u => !superAdminIds.Contains(u.Id)))
+        {
+            u.SchoolId = defaultSchool.Id;
+        }
+        if (unlinkedUsers.Any())
+        {
+            await context.SaveChangesAsync();
         }
 
         // Allergies
@@ -159,12 +263,12 @@ public static class DbInitializer
 
             var children = new List<Child>
             {
-                new() { ParentId = parentUser.Id, FirstName = "Emma", LastName = "Tremblay", ClassNumber = "E-31", FoodPreferences = "Sans ketchup, sauce a part" },
-                new() { ParentId = parentUser.Id, FirstName = "Lucas", LastName = "Tremblay", ClassNumber = "E-42", FoodPreferences = "Sans fromage" },
-                new() { ParentId = parent2.Id, FirstName = "Felix", LastName = "Dubois", ClassNumber = "E-31", FoodPreferences = "Portion normale" },
-                new() { ParentId = parent2.Id, FirstName = "Chloe", LastName = "Dubois", ClassNumber = "E-33", FoodPreferences = "Bien cuit" },
-                new() { ParentId = parent3.Id, FirstName = "Thomas", LastName = "Bouchard", ClassNumber = "E-33", FoodPreferences = "Pas de sauce mayonnaise" },
-                new() { ParentId = parent3.Id, FirstName = "Lea", LastName = "Bouchard", ClassNumber = "E-42", FoodPreferences = "Sans oignons" }
+                new() { ParentId = parentUser.Id, SchoolId = defaultSchool.Id, FirstName = "Emma", LastName = "Tremblay", ClassNumber = "E-31", FoodPreferences = "Sans ketchup, sauce a part" },
+                new() { ParentId = parentUser.Id, SchoolId = defaultSchool.Id, FirstName = "Lucas", LastName = "Tremblay", ClassNumber = "E-42", FoodPreferences = "Sans fromage" },
+                new() { ParentId = parent2.Id, SchoolId = defaultSchool.Id, FirstName = "Felix", LastName = "Dubois", ClassNumber = "E-31", FoodPreferences = "Portion normale" },
+                new() { ParentId = parent2.Id, SchoolId = defaultSchool.Id, FirstName = "Chloe", LastName = "Dubois", ClassNumber = "E-33", FoodPreferences = "Bien cuit" },
+                new() { ParentId = parent3.Id, SchoolId = defaultSchool.Id, FirstName = "Thomas", LastName = "Bouchard", ClassNumber = "E-33", FoodPreferences = "Pas de sauce mayonnaise" },
+                new() { ParentId = parent3.Id, SchoolId = defaultSchool.Id, FirstName = "Lea", LastName = "Bouchard", ClassNumber = "E-42", FoodPreferences = "Sans oignons" }
             };
 
             context.Children.AddRange(children);
@@ -189,6 +293,22 @@ public static class DbInitializer
                 context.ChildAllergies.Add(new ChildAllergy { ChildId = children[4].Id, AllergyId = soy.Id });
             }
             await context.SaveChangesAsync();
+        }
+        else
+        {
+            // Rattache les enfants existants sans SchoolId à l'école de leur parent (ou défaut)
+            var unlinkedChildren = await context.Children
+                .Include(c => c.Parent)
+                .Where(c => c.SchoolId == null)
+                .ToListAsync();
+            foreach (var c in unlinkedChildren)
+            {
+                c.SchoolId = c.Parent.SchoolId ?? defaultSchool.Id;
+            }
+            if (unlinkedChildren.Any())
+            {
+                await context.SaveChangesAsync();
+            }
         }
 
         // Catalogue de repas
@@ -243,18 +363,23 @@ public static class DbInitializer
             await context.SaveChangesAsync();
         }
 
-        // Menus quotidiens (mois courant + décembre 2026 complet)
+        // Menus quotidiens pour l'école #1 (et école #2 pour démontrer l'isolation par école)
         if (allMeals.Count >= 3)
         {
             var today = DateOnly.FromDateTime(DateTime.Today);
-            await SeedMonthMenusAsync(context, allMeals, today.Year, today.Month, seed: today.Year * 100 + today.Month);
+            await SeedMonthMenusAsync(context, allMeals, defaultSchool.Id, today.Year, today.Month, seed: today.Year * 100 + today.Month);
             if (today.Year != 2026 || today.Month != 12)
             {
-                await SeedMonthMenusAsync(context, allMeals, 2026, 12, seed: 202612);
+                await SeedMonthMenusAsync(context, allMeals, defaultSchool.Id, 2026, 12, seed: 202612);
+            }
+
+            if (secondSchool != null)
+            {
+                await SeedMonthMenusAsync(context, allMeals, secondSchool.Id, today.Year, today.Month, seed: today.Year * 100 + today.Month + 999);
             }
         }
 
-        // Commandes initiales pour le mois courant
+        // Commandes initiales pour le mois courant (école #1)
         var currentToday = DateOnly.FromDateTime(DateTime.Today);
         bool hasOrdersThisMonth = await context.Orders.AnyAsync(o =>
             o.OrderDate.Year == currentToday.Year && o.OrderDate.Month == currentToday.Month);
@@ -264,7 +389,10 @@ public static class DbInitializer
             var menus = await context.DailyMenus
                 .Include(dm => dm.DailyMenuMeals)
                     .ThenInclude(dmm => dmm.Meal)
-                .Where(dm => dm.MenuDate.Year == currentToday.Year && dm.MenuDate.Month == currentToday.Month && !dm.IsClosed)
+                .Where(dm => dm.SchoolId == defaultSchool.Id &&
+                             dm.MenuDate.Year == currentToday.Year &&
+                             dm.MenuDate.Month == currentToday.Month &&
+                             !dm.IsClosed)
                 .OrderBy(dm => dm.MenuDate)
                 .ToListAsync();
 
@@ -346,16 +474,183 @@ public static class DbInitializer
         }
     }
 
+    private static async Task EnsureIncrementalSchemaAsync(ApplicationDbContext context)
+    {
+        await context.Database.ExecuteSqlRawAsync("""
+            CREATE TABLE IF NOT EXISTS "CreditTopUpOrders" (
+                "Id" INTEGER NOT NULL CONSTRAINT "PK_CreditTopUpOrders" PRIMARY KEY AUTOINCREMENT,
+                "ParentId" TEXT NOT NULL,
+                "ReferenceCode" TEXT NOT NULL,
+                "Amount" TEXT NOT NULL,
+                "PaymentProvider" TEXT NOT NULL,
+                "Status" TEXT NOT NULL,
+                "IsDevValidated" INTEGER NOT NULL,
+                "CreatedAt" TEXT NOT NULL,
+                "CompletedAt" TEXT NULL,
+                CONSTRAINT "FK_CreditTopUpOrders_AspNetUsers_ParentId" FOREIGN KEY ("ParentId") REFERENCES "AspNetUsers" ("Id") ON DELETE CASCADE
+            );
+            CREATE UNIQUE INDEX IF NOT EXISTS "IX_CreditTopUpOrders_ReferenceCode" ON "CreditTopUpOrders" ("ReferenceCode");
+            CREATE INDEX IF NOT EXISTS "IX_CreditTopUpOrders_ParentId" ON "CreditTopUpOrders" ("ParentId");
+
+            CREATE TABLE IF NOT EXISTS "Schools" (
+                "Id" INTEGER NOT NULL CONSTRAINT "PK_Schools" PRIMARY KEY AUTOINCREMENT,
+                "MeqCode" TEXT NOT NULL,
+                "Name" TEXT NOT NULL,
+                "SchoolBoard" TEXT NOT NULL,
+                "Sector" TEXT NOT NULL,
+                "City" TEXT NOT NULL,
+                "Address" TEXT NOT NULL,
+                "PostalCode" TEXT NOT NULL,
+                "IsActive" INTEGER NOT NULL,
+                "CreatedAt" TEXT NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS "IX_Schools_City" ON "Schools" ("City");
+            CREATE INDEX IF NOT EXISTS "IX_Schools_Name" ON "Schools" ("Name");
+            """);
+
+        if (!await ColumnExistsAsync(context, "AspNetUsers", "SchoolId"))
+        {
+            await context.Database.ExecuteSqlRawAsync("""
+                ALTER TABLE "AspNetUsers" ADD COLUMN "SchoolId" INTEGER NULL;
+                CREATE INDEX IF NOT EXISTS "IX_AspNetUsers_SchoolId" ON "AspNetUsers" ("SchoolId");
+                """);
+        }
+
+        if (!await ColumnExistsAsync(context, "Children", "SchoolId"))
+        {
+            await context.Database.ExecuteSqlRawAsync("""
+                ALTER TABLE "Children" ADD COLUMN "SchoolId" INTEGER NULL;
+                CREATE INDEX IF NOT EXISTS "IX_Children_SchoolId" ON "Children" ("SchoolId");
+                """);
+        }
+    }
+
+    private static async Task EnsureDailyMenusSchoolColumnAsync(ApplicationDbContext context, int defaultSchoolId)
+    {
+        if (!await ColumnExistsAsync(context, "DailyMenus", "SchoolId"))
+        {
+            await context.Database.ExecuteSqlRawAsync(
+                "ALTER TABLE \"DailyMenus\" ADD COLUMN \"SchoolId\" INTEGER NOT NULL DEFAULT 0;");
+            await context.Database.ExecuteSqlAsync(
+                $"UPDATE \"DailyMenus\" SET \"SchoolId\" = {defaultSchoolId} WHERE \"SchoolId\" = 0");
+        }
+
+        await context.Database.ExecuteSqlRawAsync("""
+            DROP INDEX IF EXISTS "IX_DailyMenus_MenuDate";
+            CREATE UNIQUE INDEX IF NOT EXISTS "IX_DailyMenus_SchoolId_MenuDate" ON "DailyMenus" ("SchoolId", "MenuDate");
+            """);
+    }
+
+    private static async Task<bool> ColumnExistsAsync(ApplicationDbContext context, string tableName, string columnName)
+    {
+        var conn = context.Database.GetDbConnection();
+        bool wasClosed = conn.State == ConnectionState.Closed;
+        if (wasClosed) await conn.OpenAsync();
+        try
+        {
+            using var cmd = conn.CreateCommand();
+            cmd.CommandText = $"PRAGMA table_info(\"{tableName}\");";
+            using var reader = await cmd.ExecuteReaderAsync();
+            while (await reader.ReadAsync())
+            {
+                if (string.Equals(reader.GetString(1), columnName, StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+        finally
+        {
+            if (wasClosed) await conn.CloseAsync();
+        }
+    }
+
+    private static async Task SeedGreaterMontrealSchoolsAsync(ApplicationDbContext context)
+    {
+        if (await context.Schools.AnyAsync())
+        {
+            return;
+        }
+
+        string[] candidatePaths =
+        [
+            Path.Combine(AppContext.BaseDirectory, "Data", "greater-montreal-primary-schools.json"),
+            Path.Combine(Directory.GetCurrentDirectory(), "Data", "greater-montreal-primary-schools.json"),
+            Path.Combine(Directory.GetCurrentDirectory(), "SmartLunch", "Data", "greater-montreal-primary-schools.json")
+        ];
+
+        string? jsonPath = candidatePaths.FirstOrDefault(File.Exists);
+        List<SchoolSeedRecord>? records = null;
+
+        if (jsonPath != null)
+        {
+            var json = await File.ReadAllTextAsync(jsonPath);
+            records = JsonSerializer.Deserialize<List<SchoolSeedRecord>>(json, new JsonSerializerOptions
+            {
+                PropertyNameCaseInsensitive = true
+            });
+        }
+
+        if (records != null && records.Count > 0)
+        {
+            var now = DateTime.UtcNow;
+            var schools = records.Select(r => new School
+            {
+                MeqCode = r.MeqCode,
+                Name = r.Name,
+                SchoolBoard = r.SchoolBoard,
+                Sector = r.Sector,
+                City = r.City,
+                Address = r.Address,
+                PostalCode = r.PostalCode,
+                IsActive = true,
+                CreatedAt = now
+            }).ToList();
+
+            context.Schools.AddRange(schools);
+            await context.SaveChangesAsync();
+            return;
+        }
+
+        // Secours minimal si le fichier JSON est introuvable
+        context.Schools.AddRange(
+            new School
+            {
+                MeqCode = DefaultPrimarySchoolMeqCode,
+                Name = "École Saint-Jean-Baptiste-de-la-Salle",
+                SchoolBoard = "Centre de services scolaire de Montréal",
+                Sector = "Public",
+                City = "Montréal",
+                Address = "2355, boulevard Pie-IX",
+                PostalCode = "H1V 2E6",
+                IsActive = true
+            },
+            new School
+            {
+                MeqCode = SecondDemoSchoolMeqCode,
+                Name = "École Sainte-Catherine-Labouré",
+                SchoolBoard = "Centre de services scolaire Marguerite-Bourgeoys",
+                Sector = "Public",
+                City = "Montréal",
+                Address = "441, rue Trudeau",
+                PostalCode = "H8R 3C3",
+                IsActive = true
+            });
+        await context.SaveChangesAsync();
+    }
+
     private static async Task SeedMonthMenusAsync(
         ApplicationDbContext context,
         List<Meal> allMeals,
+        int schoolId,
         int year,
         int month,
         int seed)
     {
         int daysInMonth = DateTime.DaysInMonth(year, month);
         var existingDates = await context.DailyMenus
-            .Where(dm => dm.MenuDate.Year == year && dm.MenuDate.Month == month)
+            .Where(dm => dm.SchoolId == schoolId && dm.MenuDate.Year == year && dm.MenuDate.Month == month)
             .Select(dm => dm.MenuDate)
             .ToHashSetAsync();
 
@@ -380,6 +675,7 @@ public static class DbInitializer
 
             var dailyMenu = new DailyMenu
             {
+                SchoolId = schoolId,
                 MenuDate = menuDate,
                 IsClosed = isClosed
             };
