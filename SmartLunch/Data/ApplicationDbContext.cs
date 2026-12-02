@@ -20,6 +20,7 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
     public DbSet<DailyMenuMeal> DailyMenuMeals { get; set; } = null!;
     public DbSet<Order> Orders { get; set; } = null!;
     public DbSet<CreditTransaction> CreditTransactions { get; set; } = null!;
+    public DbSet<CreditTopUpOrder> CreditTopUpOrders { get; set; } = null!;
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -106,6 +107,16 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
             .HasForeignKey(ct => ct.OrderId)
             .OnDelete(DeleteBehavior.SetNull);
 
+        builder.Entity<CreditTopUpOrder>()
+            .HasOne(o => o.Parent)
+            .WithMany(u => u.CreditTopUpOrders)
+            .HasForeignKey(o => o.ParentId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        builder.Entity<CreditTopUpOrder>()
+            .HasIndex(o => o.ReferenceCode)
+            .IsUnique();
+
         // Précision décimale
         builder.Entity<ApplicationUser>()
             .Property(u => u.CreditBalance)
@@ -121,6 +132,10 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
 
         builder.Entity<CreditTransaction>()
             .Property(ct => ct.Amount)
+            .HasPrecision(18, 2);
+
+        builder.Entity<CreditTopUpOrder>()
+            .Property(o => o.Amount)
             .HasPrecision(18, 2);
     }
 }

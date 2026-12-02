@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using SmartLunch.Models;
 using SmartLunch.Models.ViewModels;
+using SmartLunch.Services;
 
 namespace SmartLunch.Controllers;
 
@@ -10,15 +11,18 @@ public class AccountController : Controller
     private readonly SignInManager<ApplicationUser> _signInManager;
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly RoleManager<IdentityRole> _roleManager;
+    private readonly IPasswordHasher<ApplicationUser> _passwordHasher;
 
     public AccountController(
         SignInManager<ApplicationUser> signInManager,
         UserManager<ApplicationUser> userManager,
-        RoleManager<IdentityRole> roleManager)
+        RoleManager<IdentityRole> roleManager,
+        IPasswordHasher<ApplicationUser> passwordHasher)
     {
         _signInManager = signInManager;
         _userManager = userManager;
         _roleManager = roleManager;
+        _passwordHasher = passwordHasher;
     }
 
     [HttpGet]
@@ -47,6 +51,13 @@ public class AccountController : Controller
         {
             if (user != null)
             {
+                // Met à niveau automatiquement un ancien hachage vers le format PBKDF2-SHA512 actuel
+                if (!SmartLunchPasswordHasher.IsCurrentHashFormat(user.PasswordHash))
+                {
+                    user.PasswordHash = _passwordHasher.HashPassword(user, model.Password);
+                    await _userManager.UpdateAsync(user);
+                }
+
                 var roles = await _userManager.GetRolesAsync(user);
                 if (roles.Contains("Administrator"))
                 {

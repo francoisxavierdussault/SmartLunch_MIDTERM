@@ -688,3 +688,148 @@ h1, h2, h3, h4, h5, h6 {
   box-shadow: var(--sl-shadow-sm);
   padding: 0.4rem;
 }
+
+/* Recharge de crédits (Stripe, PayPal & Mode DEV) */
+.sl-amount-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.sl-amount-chip {
+  font-family: var(--sl-font-mono);
+  font-size: 0.86rem;
+  font-weight: 600;
+  padding: 0.48rem 0.95rem;
+  border-radius: var(--sl-radius-sm);
+  border: 1px solid var(--sl-border-strong);
+  background-color: var(--sl-surface);
+  color: var(--sl-ink);
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.sl-amount-chip:hover {
+  border-color: var(--sl-brand);
+  background-color: var(--sl-surface-hover);
+}
+
+.sl-amount-chip.active {
+  background-color: var(--sl-brand);
+  border-color: var(--sl-brand);
+  color: #ffffff;
+}
+
+.sl-provider-card {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.85rem;
+  padding: 1rem 1.1rem;
+  border: 1.5px solid var(--sl-border);
+  border-radius: var(--sl-radius-md);
+  background-color: var(--sl-surface);
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+  height: 100%;
+}
+
+.sl-provider-card:hover {
+  border-color: var(--sl-border-strong);
+  background-color: var(--sl-surface-hover);
+}
+
+.sl-provider-card.selected-stripe {
+  border-color: #635bff;
+  background-color: #f6f6ff;
+  box-shadow: 0 0 0 1px #635bff;
+}
+
+.sl-provider-card.selected-paypal {
+  border-color: #0070ba;
+  background-color: #f2f8fc;
+  box-shadow: 0 0 0 1px #0070ba;
+}
+
+.sl-provider-logo {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  font-family: var(--sl-font-display);
+  font-weight: 700;
+  font-size: 1rem;
+}
+
+.sl-provider-logo-stripe {
+  background-color: #635bff;
+  color: #ffffff;
+}
+
+.sl-provider-logo-paypal {
+  background-color: #003087;
+  color: #ffffff;
+}
+
+.sl-btn-stripe {
+  background-color: #635bff;
+  border-color: #635bff;
+  color: #ffffff;
+}
+
+.sl-btn-stripe:hover, .sl-btn-stripe:focus {
+  background-color: #4f46e5;
+  border-color: #4f46e5;
+  color: #ffffff;
+}
+
+.sl-btn-paypal {
+  background-color: #0070ba;
+  border-color: #0070ba;
+  color: #ffffff;
+}
+
+.sl-btn-paypal:hover, .sl-btn-paypal:focus {
+  background-color: #005ea6;
+  border-color: #005ea6;
+  color: #ffffff;
+}
+
+.sl-dev-zone {
+  background-color: #fffbeb;
+  border: 1.5px dashed #d97706;
+  border-radius: var(--sl-radius-md);
+  padding: 1rem 1.2rem;
+}
+
+.sl-dev-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.16rem 0.5rem;
+  border-radius: 6px;
+  background-color: #fef3c7;
+  border: 1px solid #f59e0b;
+  color: #92400e;
+  font-family: var(--sl-font-mono);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.sl-btn-dev {
+  background-color: #d97706;
+  border-color: #d97706;
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.sl-btn-dev:hover, .sl-btn-dev:focus {
+  background-color: #b45309;
+  border-color: #b45309;
+  color: #ffffff;
+}
+

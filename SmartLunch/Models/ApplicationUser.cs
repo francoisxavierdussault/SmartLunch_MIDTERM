@@ -9,4 +9,5 @@ public class ApplicationUser : IdentityUser
 
     public ICollection<Child> Children { get; set; } = new List<Child>();
     public ICollection<CreditTransaction> CreditTransactions { get; set; } = new List<CreditTransaction>();
+    public ICollection<CreditTopUpOrder> CreditTopUpOrders { get; set; } = new List<CreditTopUpOrder>();
 }

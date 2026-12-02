@@ -14,6 +14,24 @@ public static class DbInitializer
 
         await context.Database.EnsureCreatedAsync();
 
+        // Assure la création de la table CreditTopUpOrders sur une base SQLite existante
+        await context.Database.ExecuteSqlRawAsync("""
+            CREATE TABLE IF NOT EXISTS "CreditTopUpOrders" (
+                "Id" INTEGER NOT NULL CONSTRAINT "PK_CreditTopUpOrders" PRIMARY KEY AUTOINCREMENT,
+                "ParentId" TEXT NOT NULL,
+                "ReferenceCode" TEXT NOT NULL,
+                "Amount" TEXT NOT NULL,
+                "PaymentProvider" TEXT NOT NULL,
+                "Status" TEXT NOT NULL,
+                "IsDevValidated" INTEGER NOT NULL,
+                "CreatedAt" TEXT NOT NULL,
+                "CompletedAt" TEXT NULL,
+                CONSTRAINT "FK_CreditTopUpOrders_AspNetUsers_ParentId" FOREIGN KEY ("ParentId") REFERENCES "AspNetUsers" ("Id") ON DELETE CASCADE
+            );
+            CREATE UNIQUE INDEX IF NOT EXISTS "IX_CreditTopUpOrders_ReferenceCode" ON "CreditTopUpOrders" ("ReferenceCode");
+            CREATE INDEX IF NOT EXISTS "IX_CreditTopUpOrders_ParentId" ON "CreditTopUpOrders" ("ParentId");
+            """);
+
         // Rôles
         string[] roles = ["Administrator", "Parent"];
         foreach (var role in roles)

@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using SmartLunch.Data;
 using SmartLunch.Models;
 using SmartLunch.Services;
@@ -26,14 +27,20 @@ builder.Services.AddIdentity<ApplicationUser, IdentityRole>(options =>
     .AddEntityFrameworkStores<ApplicationDbContext>()
     .AddDefaultTokenProviders();
 
+// Hachage explicite des mots de passe (PBKDF2-HMAC-SHA512, 210 000 itérations, sel aléatoire 128 bits)
+builder.Services.Replace(ServiceDescriptor.Scoped<IPasswordHasher<ApplicationUser>, SmartLunchPasswordHasher>());
+
 builder.Services.ConfigureApplicationCookie(options =>
 {
     options.LoginPath = "/Account/Login";
     options.AccessDeniedPath = "/Account/AccessDenied";
 });
 
+builder.Services.Configure<PaymentOptions>(builder.Configuration.GetSection("Payments"));
+
 builder.Services.AddScoped<IChildService, ChildService>();
 builder.Services.AddScoped<IOrderService, OrderService>();
+builder.Services.AddScoped<ICreditTopUpService, CreditTopUpService>();
 builder.Services.AddScoped<IMealService, MealService>();
 builder.Services.AddScoped<IMenuService, MenuService>();
 builder.Services.AddScoped<IUserService, UserService>();
