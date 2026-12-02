@@ -89,3 +89,16 @@ Tant que `Email:From` utilise l'expéditeur de test `SmartLunch <onboarding@rese
 
 ### Paramètres de paiement (`SmartLunch/appsettings.json`)
 La section `Payments` permet d'activer ou désactiver la validation de développement (`EnableDevValidation`) et de renseigner ultérieurement vos clés `Stripe` et `PayPal`.
+
+### Déploiement Docker (Azure Container Apps, Render, Railway)
+Un `Dockerfile` multi-étapes (.NET 10) est inclus à la racine du dépôt :
+```bash
+docker build -t smartlunch .
+docker run -p 8080:8080 -v smartlunch_data:/data \
+  -e RESEND_API_KEY="re_votre_cle_envoi" \
+  -e Email__From="SmartLunch <noreply@votre-domaine.com>" \
+  -e Email__EnableDevFallback="false" \
+  smartlunch
+```
+Sur **Render**, **Railway** ou **Azure Container Apps**, connectez ce dépôt GitHub (branche `main`), configurez les variables d'environnement ci-dessus et montez optionnellement un volume persistant sur `/data` pour conserver `smartlunch.db` entre les redéploiements.
+

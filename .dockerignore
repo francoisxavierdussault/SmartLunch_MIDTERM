@@ -1,0 +1,12 @@
+.git
+.gitignore
+.idea
+.vs
+Library
+**/bin
+**/obj
+*.db
+*.db-shm
+*.db-wal
+*.user
+README.md
