@@ -2,56 +2,14 @@
     ViewData["Title"] = "Accueil";
 }
 
-<div class="py-3">
-    <h1 class="h3 mb-2">SmartLunch</h1>
-    <p class="text-secondary mb-3">
-        Portail de commande de repas scolaires pour les écoles primaires du Grand Montréal.
+<div class="py-5" style="max-width: 560px;">
+    <h1 class="mb-2" style="font-size: 1.75rem;">SmartLunch</h1>
+    <p class="mb-4" style="color: #555;">
+        Commande et planification de repas scolaires pour les écoles primaires du Grand Montréal.
     </p>
 
-    <div class="d-flex gap-2 mb-4">
+    <div class="d-flex gap-2">
         <a asp-controller="Account" asp-action="Login" class="btn btn-primary">Connexion</a>
         <a asp-controller="Account" asp-action="Register" class="btn btn-outline-secondary">Créer un compte</a>
-    </div>
-
-    <hr class="my-4" />
-
-    <h2 class="h5 mb-2">Comptes de test</h2>
-    <div class="table-responsive">
-        <table class="table table-bordered table-sm align-middle mb-0">
-            <thead class="table-light">
-                <tr>
-                    <th>Rôle</th>
-                    <th>Courriel</th>
-                    <th>Mot de passe</th>
-                    <th>Portée</th>
-                </tr>
-            </thead>
-            <tbody>
-                <tr>
-                    <td>SuperAdmin</td>
-                    <td class="sl-mono">superadmin@smartlunch.com</td>
-                    <td class="sl-mono">SuperAdmin123!</td>
-                    <td>Gestion des 875 écoles primaires du Grand Montréal</td>
-                </tr>
-                <tr>
-                    <td>Directeur (École 1)</td>
-                    <td class="sl-mono">admin@smartlunch.com</td>
-                    <td class="sl-mono">Admin123!</td>
-                    <td>École Saint-Jean-Baptiste-de-la-Salle (Montréal)</td>
-                </tr>
-                <tr>
-                    <td>Directeur (École 2)</td>
-                    <td class="sl-mono">admin2@smartlunch.com</td>
-                    <td class="sl-mono">Admin123!</td>
-                    <td>École Sainte-Catherine-Labouré (Montréal)</td>
-                </tr>
-                <tr>
-                    <td>Parent</td>
-                    <td class="sl-mono">parent@smartlunch.com</td>
-                    <td class="sl-mono">Parent123!</td>
-                    <td>Emma (E-31), Lucas (E-42) · Solde 25,00 $</td>
-                </tr>
-            </tbody>
-        </table>
     </div>
 </div>

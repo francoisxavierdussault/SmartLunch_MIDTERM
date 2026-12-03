@@ -110,26 +110,26 @@
 
                         @if (isParent && currentUser != null)
                         {
-                            <a asp-controller="Orders" asp-action="Credits" class="text-success fw-semibold text-decoration-none sl-mono">
+                            <a asp-controller="Orders" asp-action="Credits" class="sl-mono">
                                 @currentUser.CreditBalance.ToString("C2")
                             </a>
-                            <span class="text-muted">|</span>
+                            <span class="text-muted">/</span>
                         }
 
-                        <span class="text-dark">
+                        <span>
                             @(currentUser?.FullName ?? User.Identity?.Name)
                             <span class="text-muted">(@(isSuperAdmin ? "SuperAdmin" : (isSchoolAdmin ? "Directeur" : "Parent")))</span>
                         </span>
 
                         <form asp-controller="Account" asp-action="Logout" method="post" class="d-inline">
                             @Html.AntiForgeryToken()
-                            <button type="submit" class="btn btn-outline-secondary btn-sm">Déconnexion</button>
+                            <button type="submit" class="btn btn-link btn-sm">Déconnexion</button>
                         </form>
                     }
                     else
                     {
-                        <a class="btn btn-outline-secondary btn-sm" asp-controller="Account" asp-action="Login">Connexion</a>
-                        <a class="btn btn-primary btn-sm" asp-controller="Account" asp-action="Register">Créer un compte</a>
+                        <a asp-controller="Account" asp-action="Login" class="me-2">Connexion</a>
+                        <a asp-controller="Account" asp-action="Register">Créer un compte</a>
                     }
                 </div>
             </div>
