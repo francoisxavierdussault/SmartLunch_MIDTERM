@@ -1,0 +1,35 @@
+@model SmartLunch.Models.ViewModels.ResendEmailConfirmationViewModel
+
+@{
+    ViewData["Title"] = "Renvoyer la vérification";
+}
+
+<div class="row justify-content-center py-4">
+    <div class="col-md-5 col-lg-4">
+        <div class="sl-surface p-4 p-md-5">
+            <h1 class="h3 mb-1">Renvoyer le courriel</h1>
+            <p class="small text-secondary mb-4">Entrez votre adresse courriel pour recevoir un nouveau lien de vérification.</p>
+
+            <form asp-action="ResendEmailConfirmation" method="post">
+                @Html.AntiForgeryToken()
+                <div asp-validation-summary="ModelOnly" class="text-danger small mb-3"></div>
+
+                <div class="mb-4">
+                    <label asp-for="Email" class="form-label"></label>
+                    <input asp-for="Email" class="form-control" placeholder="nom@exemple.com" autofocus />
+                    <span asp-validation-for="Email" class="text-danger small"></span>
+                </div>
+
+                <button type="submit" class="btn btn-primary w-100 py-2">Envoyer le lien de vérification</button>
+            </form>
+
+            <div class="mt-4 pt-3 border-top text-center small text-secondary">
+                <a asp-action="Login" class="fw-semibold text-decoration-none" style="color: var(--sl-brand);">Retour à la connexion</a>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

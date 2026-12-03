@@ -11,6 +11,7 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
     {
     }
 
+    public DbSet<School> Schools { get; set; } = null!;
     public DbSet<Child> Children { get; set; } = null!;
     public DbSet<Allergy> Allergies { get; set; } = null!;
     public DbSet<ChildAllergy> ChildAllergies { get; set; } = null!;
@@ -20,12 +21,12 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
     public DbSet<DailyMenuMeal> DailyMenuMeals { get; set; } = null!;
     public DbSet<Order> Orders { get; set; } = null!;
     public DbSet<CreditTransaction> CreditTransactions { get; set; } = null!;
+    public DbSet<CreditTopUpOrder> CreditTopUpOrders { get; set; } = null!;
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
 
-        // Clés composites et index uniques
         builder.Entity<ChildAllergy>()
             .HasKey(ca => new { ca.ChildId, ca.AllergyId });
 
@@ -36,14 +37,37 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
             .HasKey(dmm => new { dmm.DailyMenuId, dmm.MealId });
 
         builder.Entity<DailyMenu>()
-            .HasIndex(dm => dm.MenuDate)
+            .HasIndex(dm => new { dm.SchoolId, dm.MenuDate })
             .IsUnique();
 
-        // Relations
+        builder.Entity<School>()
+            .HasIndex(s => s.City);
+
+        builder.Entity<School>()
+            .HasIndex(s => s.Name);
+
+        builder.Entity<ApplicationUser>()
+            .HasOne(u => u.School)
+            .WithMany(s => s.Users)
+            .HasForeignKey(u => u.SchoolId)
+            .OnDelete(DeleteBehavior.SetNull);
+
         builder.Entity<Child>()
             .HasOne(c => c.Parent)
             .WithMany(u => u.Children)
             .HasForeignKey(c => c.ParentId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        builder.Entity<Child>()
+            .HasOne(c => c.School)
+            .WithMany(s => s.Children)
+            .HasForeignKey(c => c.SchoolId)
+            .OnDelete(DeleteBehavior.SetNull);
+
+        builder.Entity<DailyMenu>()
+            .HasOne(dm => dm.School)
+            .WithMany(s => s.DailyMenus)
+            .HasForeignKey(dm => dm.SchoolId)
             .OnDelete(DeleteBehavior.Cascade);
 
         builder.Entity<ChildAllergy>()
@@ -106,7 +130,16 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
             .HasForeignKey(ct => ct.OrderId)
             .OnDelete(DeleteBehavior.SetNull);
 
-        // Précision décimale
+        builder.Entity<CreditTopUpOrder>()
+            .HasOne(o => o.Parent)
+            .WithMany(u => u.CreditTopUpOrders)
+            .HasForeignKey(o => o.ParentId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        builder.Entity<CreditTopUpOrder>()
+            .HasIndex(o => o.ReferenceCode)
+            .IsUnique();
+
         builder.Entity<ApplicationUser>()
             .Property(u => u.CreditBalance)
             .HasPrecision(18, 2);
@@ -121,6 +154,10 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
 
         builder.Entity<CreditTransaction>()
             .Property(ct => ct.Amount)
+            .HasPrecision(18, 2);
+
+        builder.Entity<CreditTopUpOrder>()
+            .Property(o => o.Amount)
             .HasPrecision(18, 2);
     }
 }

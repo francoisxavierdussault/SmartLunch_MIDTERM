@@ -11,11 +11,16 @@ namespace SmartLunch.Controllers;
 public class OrdersController : Controller
 {
     private readonly IOrderService _orderService;
+    private readonly ICreditTopUpService _creditTopUpService;
     private readonly UserManager<ApplicationUser> _userManager;
 
-    public OrdersController(IOrderService orderService, UserManager<ApplicationUser> userManager)
+    public OrdersController(
+        IOrderService orderService,
+        ICreditTopUpService creditTopUpService,
+        UserManager<ApplicationUser> userManager)
     {
         _orderService = orderService;
+        _creditTopUpService = creditTopUpService;
         _userManager = userManager;
     }
 
@@ -73,6 +78,85 @@ public class OrdersController : Controller
         var viewModel = await _orderService.GetParentCreditsAsync(CurrentUserId);
         if (viewModel == null) return Challenge();
 
+        viewModel.PendingTopUpOrders = await _creditTopUpService.GetPendingTopUpOrdersAsync(CurrentUserId);
+        viewModel.EnableDevValidation = _creditTopUpService.IsDevValidationEnabled;
+        viewModel.IsStripeConfigured = _creditTopUpService.IsStripeConfigured;
+        viewModel.IsPayPalConfigured = _creditTopUpService.IsPayPalConfigured;
+
         return View(viewModel);
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> CreateCreditTopUp(AddCreditsInputModel model)
+    {
+        var (success, message, order) = await _creditTopUpService.CreateTopUpOrderAsync(
+            CurrentUserId,
+            model.Amount,
+            model.PaymentProvider);
+
+        if (!success || order == null)
+        {
+            TempData["Error"] = message;
+            return RedirectToAction(nameof(Credits));
+        }
+
+        return RedirectToAction(nameof(CreditCheckout), new { id = order.Id });
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> CreditCheckout(int id)
+    {
+        var order = await _creditTopUpService.GetParentTopUpOrderAsync(CurrentUserId, id);
+        if (order == null)
+        {
+            TempData["Error"] = "Commande d'ajout de crédits introuvable.";
+            return RedirectToAction(nameof(Credits));
+        }
+
+        var parent = await _userManager.FindByIdAsync(CurrentUserId);
+        if (parent == null) return Challenge();
+
+        var viewModel = new CreditCheckoutViewModel
+        {
+            Order = order,
+            CurrentBalance = parent.CreditBalance,
+            ProjectedBalance = parent.CreditBalance + order.Amount,
+            EnableDevValidation = _creditTopUpService.IsDevValidationEnabled,
+            IsProviderConfigured = _creditTopUpService.IsProviderConfigured(order.PaymentProvider)
+        };
+
+        return View(viewModel);
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ValidateCreditTopUpDev(int id)
+    {
+        var (success, message) = await _creditTopUpService.CompleteTopUpOrderDevAsync(CurrentUserId, id);
+        TempData[success ? "Success" : "Error"] = message;
+        return RedirectToAction(nameof(Credits));
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> QuickValidateCreditTopUpDev(AddCreditsInputModel model)
+    {
+        var (success, message) = await _creditTopUpService.CreateAndCompleteDevAsync(
+            CurrentUserId,
+            model.Amount,
+            model.PaymentProvider);
+
+        TempData[success ? "Success" : "Error"] = message;
+        return RedirectToAction(nameof(Credits));
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> CancelCreditTopUp(int id)
+    {
+        var (success, message) = await _creditTopUpService.CancelTopUpOrderAsync(CurrentUserId, id);
+        TempData[success ? "Success" : "Error"] = message;
+        return RedirectToAction(nameof(Credits));
     }
 }

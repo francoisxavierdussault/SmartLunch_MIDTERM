@@ -1,0 +1,74 @@
+@model SmartLunch.Models.ViewModels.RegisterConfirmationViewModel
+
+@{
+    ViewData["Title"] = "Vérification du courriel";
+}
+
+<div class="row justify-content-center py-4">
+    <div class="col-md-7 col-lg-6">
+        <div class="sl-surface p-4 p-md-5">
+            <div class="d-flex align-items-center justify-content-between gap-2 mb-2">
+                <h1 class="h3 mb-0">Vérifiez votre courriel</h1>
+                @if (Model.IsResendConfigured)
+                {
+                    <span class="sl-pill sl-pill-success">Resend actif</span>
+                }
+                else if (Model.UsedDevFallback)
+                {
+                    <span class="sl-dev-badge">Mode DEV</span>
+                }
+            </div>
+
+            <p class="small text-secondary mb-4">
+                @if (!string.IsNullOrWhiteSpace(Model.Email))
+                {
+                    <span>Un courriel de confirmation a été préparé pour <strong class="text-dark sl-mono">@Model.Email</strong>.</span>
+                }
+                else
+                {
+                    <span>Veuillez consulter votre boîte de réception pour confirmer votre adresse courriel avant de vous connecter.</span>
+                }
+            </p>
+
+            @if (!string.IsNullOrWhiteSpace(Model.DeliveryError))
+            {
+                <div class="alert alert-danger mb-4">
+                    <strong>Échec d'envoi via Resend :</strong> @Model.DeliveryError
+                    <div class="small mt-2">
+                        Vérifiez que votre clé <code>RESEND_API_KEY</code> est valide et, si vous utilisez <code>onboarding@resend.dev</code>, que vous testez avec l'adresse courriel de votre compte Resend.
+                    </div>
+                </div>
+            }
+            else if (Model.UsedDevFallback && !string.IsNullOrWhiteSpace(Model.DevVerificationUrl))
+            {
+                <div class="sl-dev-zone mb-4">
+                    <div class="d-flex align-items-center gap-2 mb-2">
+                        <span class="sl-dev-badge">DEV</span>
+                        <span class="fw-semibold" style="color: #78350f;">Aucune clé API Resend configurée</span>
+                    </div>
+                    <p class="small mb-3" style="color: #92400e;">
+                        Définissez la variable d'environnement <code>RESEND_API_KEY</code> (ou <code>dotnet user-secrets set "Email:ApiKey" "re_..."</code>) pour envoyer de vrais courriels via Resend. En attendant, vous pouvez valider le compte directement :
+                    </p>
+                    <a href="@Model.DevVerificationUrl" class="btn sl-btn-dev w-100 py-2">
+                        [DEV] Confirmer mon adresse courriel maintenant
+                    </a>
+                </div>
+            }
+            else
+            {
+                <div class="alert alert-info mb-4">
+                    Ouvrez le message envoyé par <strong>SmartLunch</strong> et cliquez sur le bouton de vérification pour activer votre compte. Pensez à vérifier vos courriels indésirables.
+                </div>
+            }
+
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 pt-3 border-top">
+                <a asp-action="ResendEmailConfirmation" asp-route-email="@Model.Email" class="btn btn-outline-secondary btn-sm">
+                    Renvoyer le courriel
+                </a>
+                <a asp-action="Login" class="btn btn-primary btn-sm">
+                    Aller à la connexion
+                </a>
+            </div>
+        </div>
+    </div>
+</div>

@@ -8,10 +8,10 @@ namespace SmartLunch.Services;
 
 public interface IUserService
 {
-    Task<AdminUsersIndexViewModel> GetUsersOverviewAsync(string currentUserId);
-    Task<(bool Success, string? FieldError, List<string> Errors, string Message)> CreateUserAsync(AdminCreateUserViewModel model);
-    Task<(bool Success, string Message)> AddCreditAsync(string userId, decimal amount);
-    Task<(bool Success, string Message)> DeleteUserAsync(string userId, string currentUserId);
+    Task<AdminUsersIndexViewModel> GetUsersOverviewAsync(string currentUserId, int? scopeSchoolId, bool isSuperAdmin);
+    Task<(bool Success, string? FieldError, List<string> Errors, string Message)> CreateUserAsync(AdminCreateUserViewModel model, int? enforcedSchoolId, bool isSuperAdmin);
+    Task<(bool Success, string Message)> AddCreditAsync(string userId, decimal amount, int? enforcedSchoolId, bool isSuperAdmin);
+    Task<(bool Success, string Message)> DeleteUserAsync(string userId, string currentUserId, int? enforcedSchoolId, bool isSuperAdmin);
 }
 
 public class UserService : IUserService
@@ -30,35 +30,67 @@ public class UserService : IUserService
         _roleManager = roleManager;
     }
 
-    public async Task<AdminUsersIndexViewModel> GetUsersOverviewAsync(string currentUserId)
+    public async Task<AdminUsersIndexViewModel> GetUsersOverviewAsync(string currentUserId, int? scopeSchoolId, bool isSuperAdmin)
     {
-        // Requête unique avec jointure sur les rôles (évite les requêtes N+1)
-        var users = await (
+        var query =
             from u in _context.Users.AsNoTracking()
             join ur in _context.UserRoles.AsNoTracking() on u.Id equals ur.UserId into urGroup
             from ur in urGroup.DefaultIfEmpty()
             join r in _context.Roles.AsNoTracking() on ur.RoleId equals r.Id into rGroup
             from r in rGroup.DefaultIfEmpty()
-            orderby u.FullName
+            join s in _context.Schools.AsNoTracking() on u.SchoolId equals s.Id into sGroup
+            from s in sGroup.DefaultIfEmpty()
             select new AdminUserItemViewModel
             {
                 Id = u.Id,
                 FullName = u.FullName,
                 Email = u.Email ?? string.Empty,
                 Role = r != null && r.Name != null ? r.Name : "Parent",
+                SchoolId = u.SchoolId,
+                SchoolName = s != null ? s.Name : null,
+                SchoolCity = s != null ? s.City : null,
                 CreditBalance = u.CreditBalance,
                 ChildrenCount = u.Children.Count
-            }
-        ).ToListAsync();
+            };
+
+        if (!isSuperAdmin)
+        {
+            query = query.Where(u => u.SchoolId == scopeSchoolId && u.Role != "SuperAdmin");
+        }
+        else if (scopeSchoolId.HasValue)
+        {
+            query = query.Where(u => u.SchoolId == scopeSchoolId.Value);
+        }
+
+        var users = await query
+            .OrderBy(u => u.Role == "SuperAdmin" ? 0 : (u.Role == "Administrator" ? 1 : 2))
+            .ThenBy(u => u.FullName)
+            .ToListAsync();
+
+        string? scopeSchoolName = null;
+        if (scopeSchoolId.HasValue)
+        {
+            scopeSchoolName = await _context.Schools
+                .AsNoTracking()
+                .Where(s => s.Id == scopeSchoolId.Value)
+                .Select(s => s.Name)
+                .FirstOrDefaultAsync();
+        }
 
         return new AdminUsersIndexViewModel
         {
             CurrentUserId = currentUserId,
+            IsSuperAdmin = isSuperAdmin,
+            FilterSchoolId = scopeSchoolId,
+            ScopeSchoolName = scopeSchoolName,
             Users = users
         };
     }
 
-    public async Task<(bool Success, string? FieldError, List<string> Errors, string Message)> CreateUserAsync(AdminCreateUserViewModel model)
+    public async Task<(bool Success, string? FieldError, List<string> Errors, string Message)> CreateUserAsync(
+        AdminCreateUserViewModel model,
+        int? enforcedSchoolId,
+        bool isSuperAdmin)
     {
         var email = model.Email.Trim().ToLowerInvariant();
         if (await _userManager.FindByEmailAsync(email) != null)
@@ -66,7 +98,25 @@ public class UserService : IUserService
             return (false, "Un compte existe déjà avec ce courriel.", new List<string>(), string.Empty);
         }
 
-        var roleToAssign = model.Role == "Administrator" ? "Administrator" : "Parent";
+        string roleToAssign = model.Role switch
+        {
+            "SuperAdmin" when isSuperAdmin => "SuperAdmin",
+            "Administrator" => "Administrator",
+            _ => "Parent"
+        };
+
+        int? assignedSchoolId = roleToAssign == "SuperAdmin"
+            ? null
+            : (isSuperAdmin ? model.SchoolId : enforcedSchoolId);
+
+        if (roleToAssign != "SuperAdmin")
+        {
+            if (!assignedSchoolId.HasValue || !await _context.Schools.AsNoTracking().AnyAsync(s => s.Id == assignedSchoolId.Value))
+            {
+                return (false, null, new List<string> { "Veuillez sélectionner une école primaire valide pour ce compte." }, string.Empty);
+            }
+        }
+
         var initialCredit = roleToAssign == "Parent" ? model.InitialCredit : 0.00m;
 
         var user = new ApplicationUser
@@ -75,7 +125,8 @@ public class UserService : IUserService
             Email = email,
             FullName = model.FullName.Trim(),
             EmailConfirmed = true,
-            CreditBalance = initialCredit
+            CreditBalance = initialCredit,
+            SchoolId = assignedSchoolId
         };
 
         await using var transaction = await _context.Database.BeginTransactionAsync();
@@ -109,7 +160,11 @@ public class UserService : IUserService
         return (true, null, new List<string>(), $"Le compte de {user.FullName} ({roleToAssign}) a été créé.");
     }
 
-    public async Task<(bool Success, string Message)> AddCreditAsync(string userId, decimal amount)
+    public async Task<(bool Success, string Message)> AddCreditAsync(
+        string userId,
+        decimal amount,
+        int? enforcedSchoolId,
+        bool isSuperAdmin)
     {
         if (amount <= 0)
         {
@@ -120,6 +175,11 @@ public class UserService : IUserService
         if (user == null)
         {
             return (false, "Compte introuvable.");
+        }
+
+        if (!isSuperAdmin && user.SchoolId != enforcedSchoolId)
+        {
+            return (false, "Action non autorisée : ce compte appartient à une autre école.");
         }
 
         await using var transaction = await _context.Database.BeginTransactionAsync();
@@ -140,7 +200,11 @@ public class UserService : IUserService
         return (true, $"Un crédit de {amount:C2} a été ajouté au compte de {user.FullName}.");
     }
 
-    public async Task<(bool Success, string Message)> DeleteUserAsync(string userId, string currentUserId)
+    public async Task<(bool Success, string Message)> DeleteUserAsync(
+        string userId,
+        string currentUserId,
+        int? enforcedSchoolId,
+        bool isSuperAdmin)
     {
         if (userId == currentUserId)
         {
@@ -157,9 +221,16 @@ public class UserService : IUserService
             return (false, "Compte introuvable.");
         }
 
+        if (!isSuperAdmin)
+        {
+            if (user.SchoolId != enforcedSchoolId || await _userManager.IsInRoleAsync(user, "SuperAdmin"))
+            {
+                return (false, "Action non autorisée : vous ne pouvez gérer que les comptes de votre école.");
+            }
+        }
+
         await using var transaction = await _context.Database.BeginTransactionAsync();
 
-        // Supprime les commandes liées aux enfants avant le compte (DeleteBehavior.Restrict)
         var orders = user.Children.SelectMany(c => c.Orders).ToList();
         if (orders.Any())
         {

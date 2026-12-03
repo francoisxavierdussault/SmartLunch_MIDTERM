@@ -7,71 +7,116 @@
     var prevYear = Model.Month == 1 ? Model.Year - 1 : Model.Year;
     var nextMonth = Model.Month == 12 ? 1 : Model.Month + 1;
     var nextYear = Model.Month == 12 ? Model.Year + 1 : Model.Year;
+    int? routeSchoolId = Model.IsSuperAdmin ? Model.SchoolId : null;
 }
 
 <div class="sl-page-head">
     <div>
+        <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+            <span class="sl-pill sl-pill-brand">@Model.SchoolName</span>
+            @if (!string.IsNullOrWhiteSpace(Model.SchoolCity))
+            {
+                <span class="small text-secondary">@Model.SchoolCity</span>
+            }
+        </div>
         <h1 class="sl-page-title">Planification des menus</h1>
-        <p class="sl-page-subtitle">Associez exactement trois repas distincts par journée scolaire ouverte.</p>
+        <p class="sl-page-subtitle">Associez exactement trois repas distincts par journée scolaire ouverte pour cette école.</p>
     </div>
 
-    <div class="d-flex align-items-center gap-2">
+    <div class="d-flex flex-wrap align-items-center gap-2">
+        @if (Model.IsSuperAdmin && Model.QuickSchools.Any())
+        {
+            <form method="get" class="d-inline-flex align-items-center gap-1">
+                <input type="hidden" name="month" value="@Model.Month" />
+                <input type="hidden" name="year" value="@Model.Year" />
+                <select name="schoolId" class="form-select form-select-sm" style="max-width: 240px;" onchange="this.form.submit()">
+                    @foreach (var s in Model.QuickSchools)
+                    {
+                        <option value="@s.Id" selected="@(s.Id == Model.SchoolId)">@s.Name (@s.City)</option>
+                    }
+                </select>
+            </form>
+        }
+
         <form asp-action="GenerateMonth" method="post" class="d-inline">
             @Html.AntiForgeryToken()
             <input type="hidden" name="month" value="@Model.Month" />
             <input type="hidden" name="year" value="@Model.Year" />
+            @if (Model.IsSuperAdmin)
+            {
+                <input type="hidden" name="schoolId" value="@Model.SchoolId" />
+            }
             <button type="submit" class="btn btn-outline-primary btn-sm">Remplir le mois</button>
         </form>
 
         <div class="sl-month-nav">
-            <a asp-action="Index" asp-route-month="@prevMonth" asp-route-year="@prevYear" class="sl-month-btn" title="Mois précédent">&lsaquo;</a>
+            <a asp-action="Index" asp-route-month="@prevMonth" asp-route-year="@prevYear" asp-route-schoolId="@routeSchoolId" class="sl-month-btn" title="Mois précédent">&lsaquo;</a>
             <span class="px-3 fw-semibold text-capitalize" style="font-family: var(--sl-font-display); font-size: 0.95rem;">@Model.MonthName @Model.Year</span>
-            <a asp-action="Index" asp-route-month="@nextMonth" asp-route-year="@nextYear" class="sl-month-btn" title="Mois suivant">&rsaquo;</a>
+            <a asp-action="Index" asp-route-month="@nextMonth" asp-route-year="@nextYear" asp-route-schoolId="@routeSchoolId" class="sl-month-btn" title="Mois suivant">&rsaquo;</a>
         </div>
     </div>
 </div>
 
-<div class="sl-table-wrap">
-    <div class="table-responsive">
-        <table class="sl-table">
-            <thead>
-                <tr>
-                    <th>Date</th>
-                    <th>Statut</th>
-                    <th>Choix 1</th>
-                    <th>Choix 2</th>
-                    <th>Choix 3</th>
-                    <th class="text-end">Action</th>
-                </tr>
-            </thead>
-            <tbody>
-                @foreach (var menu in Model.DailyMenus)
-                {
-                    var meals = menu.DailyMenuMeals.Select(dmm => dmm.Meal).ToList();
-
-                    <tr class="@(menu.IsClosed ? "sl-row-muted" : "")">
-                        <td class="fw-semibold text-capitalize text-nowrap">@menu.MenuDate.ToString("ddd dd/MM/yyyy", culture)</td>
-                        <td>
-                            @if (menu.IsClosed)
-                            {
-                                <span class="sl-pill sl-pill-neutral">Fermé</span>
-                            }
-                            else
-                            {
-                                <span class="sl-pill sl-pill-success">Ouvert</span>
-                            }
-                        </td>
-                        <td class="small">@(meals.Count > 0 ? meals[0].Name : "—")</td>
-                        <td class="small">@(meals.Count > 1 ? meals[1].Name : "—")</td>
-                        <td class="small">@(meals.Count > 2 ? meals[2].Name : "—")</td>
-                        <td class="text-end">
-                            <a asp-action="Plan" asp-route-date="@menu.MenuDate.ToString("yyyy-MM-dd")" class="btn btn-outline-secondary btn-sm">
-                                Planifier
-                            </a>
-                        </td>
-                    </tr>
-                }
-            </tbody>
-        </table>
+@if (!Model.DailyMenus.Any())
+{
+    <div class="sl-surface p-5 text-center text-secondary">
+        <p class="mb-3">Aucune journée n'est encore planifiée pour <strong>@Model.SchoolName</strong> ce mois-ci.</p>
+        <form asp-action="GenerateMonth" method="post" class="d-inline">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="month" value="@Model.Month" />
+            <input type="hidden" name="year" value="@Model.Year" />
+            @if (Model.IsSuperAdmin)
+            {
+                <input type="hidden" name="schoolId" value="@Model.SchoolId" />
+            }
+            <button type="submit" class="btn btn-primary btn-sm">Générer le mois automatiquement</button>
+        </form>
     </div>
-</div>
+}
+else
+{
+    <div class="sl-table-wrap">
+        <div class="table-responsive">
+            <table class="sl-table">
+                <thead>
+                    <tr>
+                        <th>Date</th>
+                        <th>Statut</th>
+                        <th>Choix 1</th>
+                        <th>Choix 2</th>
+                        <th>Choix 3</th>
+                        <th class="text-end">Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var menu in Model.DailyMenus)
+                    {
+                        var meals = menu.DailyMenuMeals.Select(dmm => dmm.Meal).ToList();
+
+                        <tr class="@(menu.IsClosed ? "sl-row-muted" : "")">
+                            <td class="fw-semibold text-capitalize text-nowrap">@menu.MenuDate.ToString("ddd dd/MM/yyyy", culture)</td>
+                            <td>
+                                @if (menu.IsClosed)
+                                {
+                                    <span class="sl-pill sl-pill-neutral">Fermé</span>
+                                }
+                                else
+                                {
+                                    <span class="sl-pill sl-pill-success">Ouvert</span>
+                                }
+                            </td>
+                            <td class="small">@(meals.Count > 0 ? meals[0].Name : "—")</td>
+                            <td class="small">@(meals.Count > 1 ? meals[1].Name : "—")</td>
+                            <td class="small">@(meals.Count > 2 ? meals[2].Name : "—")</td>
+                            <td class="text-end">
+                                <a asp-action="Plan" asp-route-date="@menu.MenuDate.ToString("yyyy-MM-dd")" asp-route-schoolId="@routeSchoolId" class="btn btn-outline-secondary btn-sm">
+                                    Planifier
+                                </a>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}

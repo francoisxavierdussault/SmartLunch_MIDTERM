@@ -1,0 +1,160 @@
+@model SmartLunch.Models.ViewModels.SchoolDirectoryViewModel
+
+@{
+    ViewData["Title"] = "Écoles primaires (Grand Montréal)";
+}
+
+<div class="sl-page-head">
+    <div>
+        <h1 class="sl-page-title">Écoles primaires du Grand Montréal</h1>
+        <p class="sl-page-subtitle">@Model.TotalCount école(s) (@Model.TotalActiveCount actives) · @Model.Cities.Count municipalités</p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        <form asp-action="GenerateRandomData" method="post" class="d-inline" onsubmit="return confirm('Générer des parents, élèves, menus, commandes et recharges aléatoires sur 6 écoles ?');">
+            @Html.AntiForgeryToken()
+            <button type="submit" class="btn sl-btn-dev btn-sm">[DEV] Générer des données aléatoires</button>
+        </form>
+        <a asp-action="Create" class="btn btn-primary btn-sm">+ Ajouter une école</a>
+    </div>
+</div>
+
+<form method="get" class="sl-surface p-3 p-md-4 mb-4">
+    <div class="row g-2 align-items-end">
+        <div class="col-lg-4">
+            <label class="form-label small" for="searchInput">Recherche</label>
+            <input type="text" id="searchInput" name="search" value="@Model.Search" class="form-control form-control-sm" placeholder="Nom d'école, adresse, code postal..." />
+        </div>
+        <div class="col-md-3 col-lg-2">
+            <label class="form-label small" for="citySelect">Ville</label>
+            <select id="citySelect" name="city" class="form-select form-select-sm">
+                <option value="">Toutes les villes</option>
+                @foreach (var c in Model.Cities)
+                {
+                    <option value="@c" selected="@(Model.SelectedCity == c)">@c</option>
+                }
+            </select>
+        </div>
+        <div class="col-md-4 col-lg-3">
+            <label class="form-label small" for="boardSelect">Centre de services / Réseau</label>
+            <select id="boardSelect" name="board" class="form-select form-select-sm">
+                <option value="">Tous les réseaux</option>
+                @foreach (var b in Model.SchoolBoards)
+                {
+                    <option value="@b" selected="@(Model.SelectedBoard == b)">@b</option>
+                }
+            </select>
+        </div>
+        <div class="col-md-2 col-lg-1">
+            <label class="form-label small" for="sectorSelect">Secteur</label>
+            <select id="sectorSelect" name="sector" class="form-select form-select-sm">
+                <option value="">Tous</option>
+                <option value="Public" selected="@(Model.SelectedSector == "Public")">Public</option>
+                <option value="Privé" selected="@(Model.SelectedSector == "Privé")">Privé</option>
+            </select>
+        </div>
+        <div class="col-md-3 col-lg-2 d-flex gap-1">
+            <button type="submit" class="btn btn-primary btn-sm flex-grow-1">Filtrer</button>
+            <a asp-action="Index" class="btn btn-outline-secondary btn-sm">Effacer</a>
+        </div>
+    </div>
+</form>
+
+@if (!Model.Schools.Any())
+{
+    <div class="sl-surface p-5 text-center text-secondary">
+        Aucune école ne correspond à vos critères de recherche.
+    </div>
+}
+else
+{
+    <div class="sl-table-wrap">
+        <div class="table-responsive">
+            <table class="sl-table">
+                <thead>
+                    <tr>
+                        <th>École primaire</th>
+                        <th>Ville</th>
+                        <th>Réseau</th>
+                        <th>Admins / Parents</th>
+                        <th>Menus</th>
+                        <th>Statut</th>
+                        <th class="text-end">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var school in Model.Schools)
+                    {
+                        <tr class="@(!school.IsActive ? "sl-row-muted" : "")">
+                            <td>
+                                <div class="fw-semibold">@school.Name</div>
+                                <div class="small text-secondary" style="font-size: 0.76rem;">
+                                    @school.Address @(string.IsNullOrWhiteSpace(school.PostalCode) ? "" : $"· {school.PostalCode}")
+                                </div>
+                            </td>
+                            <td class="text-nowrap">@school.City</td>
+                            <td>
+                                <div class="small">@school.SchoolBoard</div>
+                                <span class="sl-pill @(school.Sector == "Privé" ? "sl-pill-accent" : "sl-pill-neutral")" style="font-size: 0.66rem;">@school.Sector</span>
+                            </td>
+                            <td class="sl-mono small text-nowrap">
+                                <span title="Directeurs / Admins">@school.AdminsCount admin(s)</span><br />
+                                <span class="text-secondary" title="Parents / Élèves">@school.ParentsCount parent(s) · @school.ChildrenCount élève(s)</span>
+                            </td>
+                            <td class="sl-mono small">@school.PlannedMenusCount j.</td>
+                            <td>
+                                @if (school.IsActive)
+                                {
+                                    <span class="sl-pill sl-pill-success">Active</span>
+                                }
+                                else
+                                {
+                                    <span class="sl-pill sl-pill-neutral">Inactive</span>
+                                }
+                            </td>
+                            <td class="text-end text-nowrap">
+                                <a asp-controller="AdminMenus" asp-action="Index" asp-route-schoolId="@school.Id" class="btn btn-outline-primary btn-sm">Planif.</a>
+                                <a asp-controller="AdminUsers" asp-action="Index" asp-route-schoolId="@school.Id" class="btn btn-outline-secondary btn-sm">Comptes</a>
+                                <a asp-action="Edit" asp-route-id="@school.Id" class="btn btn-outline-secondary btn-sm">Modifier</a>
+                                <form asp-action="ToggleActive" asp-route-id="@school.Id" method="post" class="d-inline">
+                                    @Html.AntiForgeryToken()
+                                    <button type="submit" class="btn @(school.IsActive ? "btn-outline-danger" : "btn-outline-primary") btn-sm">
+                                        @(school.IsActive ? "Désactiver" : "Activer")
+                                    </button>
+                                </form>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    @if (Model.TotalPages > 1)
+    {
+        <div class="d-flex justify-content-between align-items-center mt-3">
+            <span class="small text-secondary sl-mono">Page @Model.Page sur @Model.TotalPages (@Model.TotalCount écoles)</span>
+            <div class="d-flex gap-2">
+                @if (Model.Page > 1)
+                {
+                    <a asp-action="Index"
+                       asp-route-search="@Model.Search"
+                       asp-route-city="@Model.SelectedCity"
+                       asp-route-board="@Model.SelectedBoard"
+                       asp-route-sector="@Model.SelectedSector"
+                       asp-route-page="@(Model.Page - 1)"
+                       class="btn btn-outline-secondary btn-sm">&lsaquo; Précédente</a>
+                }
+                @if (Model.Page < Model.TotalPages)
+                {
+                    <a asp-action="Index"
+                       asp-route-search="@Model.Search"
+                       asp-route-city="@Model.SelectedCity"
+                       asp-route-board="@Model.SelectedBoard"
+                       asp-route-sector="@Model.SelectedSector"
+                       asp-route-page="@(Model.Page + 1)"
+                       class="btn btn-outline-secondary btn-sm">Suivante &rsaquo;</a>
+                }
+            </div>
+        </div>
+    }
+}

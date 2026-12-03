@@ -1,0 +1,79 @@
+@model SmartLunch.Models.ViewModels.SchoolFormViewModel
+
+@{
+    ViewData["Title"] = "Ajouter une école";
+}
+
+<div class="row justify-content-center">
+    <div class="col-lg-7">
+        <div class="sl-surface p-4 p-md-5">
+            <span class="sl-pill sl-pill-danger mb-2">SuperAdmin</span>
+            <h1 class="h3 mb-1">Ajouter une école primaire</h1>
+            <p class="small text-secondary mb-4">L'école sera immédiatement disponible dans la liste de sélection pour les parents et directeurs.</p>
+
+            <form asp-action="Create" method="post">
+                @Html.AntiForgeryToken()
+                <div asp-validation-summary="ModelOnly" class="text-danger small mb-3"></div>
+
+                <div class="mb-3">
+                    <label asp-for="Name" class="form-label"></label>
+                    <input asp-for="Name" class="form-control" placeholder="ex. École primaire des Érables" autofocus />
+                    <span asp-validation-for="Name" class="text-danger small"></span>
+                </div>
+
+                <div class="row g-3 mb-3">
+                    <div class="col-md-8">
+                        <label asp-for="SchoolBoard" class="form-label"></label>
+                        <input asp-for="SchoolBoard" class="form-control" placeholder="ex. Centre de services scolaire de Montréal" />
+                        <span asp-validation-for="SchoolBoard" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-4">
+                        <label asp-for="Sector" class="form-label"></label>
+                        <select asp-for="Sector" class="form-select">
+                            <option value="Public">Public</option>
+                            <option value="Privé">Privé</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="row g-3 mb-3">
+                    <div class="col-md-6">
+                        <label asp-for="City" class="form-label"></label>
+                        <input asp-for="City" class="form-control" placeholder="Montréal, Laval, Longueuil..." />
+                        <span asp-validation-for="City" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-6">
+                        <label asp-for="PostalCode" class="form-label"></label>
+                        <input asp-for="PostalCode" class="form-control sl-mono" placeholder="H2X 1Y4" />
+                        <span asp-validation-for="PostalCode" class="text-danger small"></span>
+                    </div>
+                </div>
+
+                <div class="row g-3 mb-4">
+                    <div class="col-md-8">
+                        <label asp-for="Address" class="form-label"></label>
+                        <input asp-for="Address" class="form-control" placeholder="1234, rue Saint-Denis" />
+                    </div>
+                    <div class="col-md-4">
+                        <label asp-for="MeqCode" class="form-label"></label>
+                        <input asp-for="MeqCode" class="form-control sl-mono" placeholder="ex. 762999" />
+                    </div>
+                </div>
+
+                <div class="mb-4 form-check">
+                    <input asp-for="IsActive" class="form-check-input" />
+                    <label asp-for="IsActive" class="form-check-label small"></label>
+                </div>
+
+                <div class="d-flex justify-content-between pt-3 border-top">
+                    <a asp-action="Index" class="btn btn-outline-secondary">Annuler</a>
+                    <button type="submit" class="btn btn-primary px-4">Ajouter l'école</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

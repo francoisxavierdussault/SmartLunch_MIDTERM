@@ -5,7 +5,7 @@ using SmartLunch.Services;
 
 namespace SmartLunch.Controllers;
 
-[Authorize(Roles = "Administrator")]
+[Authorize(Roles = "Administrator,SuperAdmin")]
 public class AdminMealsController : Controller
 {
     private readonly IMealService _mealService;

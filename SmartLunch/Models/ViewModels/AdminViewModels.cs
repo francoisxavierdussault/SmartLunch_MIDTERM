@@ -4,6 +4,12 @@ namespace SmartLunch.Models.ViewModels;
 
 public class AdminDailyReportViewModel
 {
+    public int SchoolId { get; set; }
+    public string SchoolName { get; set; } = string.Empty;
+    public string SchoolCity { get; set; } = string.Empty;
+    public bool IsSuperAdmin { get; set; }
+    public List<SchoolLookupDto> QuickSchools { get; set; } = new();
+
     public DateOnly SelectedDate { get; set; }
     public List<Order> Orders { get; set; } = new();
 
@@ -15,6 +21,12 @@ public class AdminDailyReportViewModel
 
 public class AdminMenusIndexViewModel
 {
+    public int SchoolId { get; set; }
+    public string SchoolName { get; set; } = string.Empty;
+    public string SchoolCity { get; set; } = string.Empty;
+    public bool IsSuperAdmin { get; set; }
+    public List<SchoolLookupDto> QuickSchools { get; set; } = new();
+
     public int Month { get; set; }
     public int Year { get; set; }
     public string MonthName { get; set; } = string.Empty;
@@ -23,6 +35,8 @@ public class AdminMenusIndexViewModel
 
 public class AdminPlanMenuViewModel
 {
+    public int SchoolId { get; set; }
+    public string SchoolName { get; set; } = string.Empty;
     public int? DailyMenuId { get; set; }
 
     [Required]
@@ -45,6 +59,10 @@ public class AdminPlanMenuViewModel
 
 public class EmergencyCancelViewModel
 {
+    public int SchoolId { get; set; }
+    public string SchoolName { get; set; } = string.Empty;
+    public bool IsSuperAdmin { get; set; }
+
     [Required]
     public DateOnly Date { get; set; }
 
@@ -59,6 +77,10 @@ public class EmergencyCancelViewModel
 public class AdminUsersIndexViewModel
 {
     public string CurrentUserId { get; set; } = string.Empty;
+    public bool IsSuperAdmin { get; set; }
+    public int? FilterSchoolId { get; set; }
+    public string? ScopeSchoolName { get; set; }
+    public List<SchoolLookupDto> QuickSchools { get; set; } = new();
     public List<AdminUserItemViewModel> Users { get; set; } = new();
 }
 
@@ -68,6 +90,9 @@ public class AdminUserItemViewModel
     public string FullName { get; set; } = string.Empty;
     public string Email { get; set; } = string.Empty;
     public string Role { get; set; } = string.Empty;
+    public int? SchoolId { get; set; }
+    public string? SchoolName { get; set; }
+    public string? SchoolCity { get; set; }
     public decimal CreditBalance { get; set; }
     public int ChildrenCount { get; set; }
 }
@@ -92,6 +117,14 @@ public class AdminCreateUserViewModel
     [Required]
     [Display(Name = "Rôle")]
     public string Role { get; set; } = "Parent";
+
+    [Display(Name = "École primaire")]
+    public int? SchoolId { get; set; }
+
+    public string? SelectedSchoolName { get; set; }
+    public string? SelectedSchoolDetails { get; set; }
+    public bool IsSuperAdmin { get; set; }
+    public List<string> AvailableCities { get; set; } = new();
 
     [Range(0, 1000, ErrorMessage = "Le solde initial doit être entre 0 $ et 1000 $.")]
     [Display(Name = "Crédit initial ($)")]

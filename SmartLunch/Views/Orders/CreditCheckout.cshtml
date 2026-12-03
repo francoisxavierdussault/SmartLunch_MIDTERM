@@ -1,0 +1,90 @@
+@model SmartLunch.Models.ViewModels.CreditCheckoutViewModel
+
+@{
+    ViewData["Title"] = $"Paiement des crédits ({Model.Order.PaymentProvider})";
+    bool isStripe = Model.Order.PaymentProvider == "Stripe";
+    bool isPending = Model.Order.Status == "Pending";
+}
+
+<div class="mb-3">
+    <a asp-action="Credits" class="small">&larr; Retour à mes crédits</a>
+</div>
+
+<div class="row justify-content-center">
+    <div class="col-lg-7">
+        <div class="sl-surface p-4">
+            <h1 class="h4 mb-1">Confirmation d'ajout de crédits</h1>
+            <p class="small text-muted mb-3">
+                Référence : <span class="sl-mono">@Model.Order.ReferenceCode</span> · Statut : <strong>@Model.Order.Status</strong>
+            </p>
+
+            <table class="table table-bordered table-sm mb-4">
+                <tbody>
+                    <tr>
+                        <th class="table-light" style="width: 45%;">Méthode</th>
+                        <td>@Model.Order.PaymentProvider</td>
+                    </tr>
+                    <tr>
+                        <th class="table-light">Montant à créditer</th>
+                        <td class="sl-mono fw-semibold">+@Model.Order.Amount.ToString("C2")</td>
+                    </tr>
+                    <tr>
+                        <th class="table-light">Solde actuel</th>
+                        <td class="sl-mono">@Model.CurrentBalance.ToString("C2")</td>
+                    </tr>
+                    <tr>
+                        <th class="table-light">Nouveau solde prévu</th>
+                        <td class="sl-mono fw-semibold text-success">@Model.ProjectedBalance.ToString("C2")</td>
+                    </tr>
+                </tbody>
+            </table>
+
+            @if (isPending)
+            {
+                <div class="mb-3">
+                    <button type="button" class="btn btn-primary w-100" disabled="@(!Model.IsProviderConfigured)">
+                        Payer @Model.Order.Amount.ToString("C2") avec @Model.Order.PaymentProvider @(Model.IsProviderConfigured ? "" : "(API non configurée)")
+                    </button>
+                    @if (!Model.IsProviderConfigured)
+                    {
+                        <div class="form-text">
+                            Configurez <code>Payments:@(isStripe ? "Stripe" : "PayPal")</code> dans <code>appsettings.json</code> pour activer le paiement réel.
+                        </div>
+                    }
+                </div>
+
+                @if (Model.EnableDevValidation)
+                {
+                    <div class="sl-dev-zone mb-3">
+                        <div class="small mb-2">
+                            <strong>Mode DEV :</strong> valide la commande et crédite immédiatement @Model.Order.Amount.ToString("C2").
+                        </div>
+                        <form asp-action="ValidateCreditTopUpDev" asp-route-id="@Model.Order.Id" method="post">
+                            @Html.AntiForgeryToken()
+                            <button type="submit" class="btn sl-btn-dev w-100">
+                                [DEV] Valider la commande d'ajout de crédits (+@Model.Order.Amount.ToString("C2"))
+                            </button>
+                        </form>
+                    </div>
+                }
+
+                <div class="d-flex justify-content-between pt-2 border-top">
+                    <a asp-action="Credits" class="btn btn-outline-secondary btn-sm">Laisser en attente</a>
+                    <form asp-action="CancelCreditTopUp" asp-route-id="@Model.Order.Id" method="post" onsubmit="return confirm('Annuler cette commande ?');">
+                        @Html.AntiForgeryToken()
+                        <button type="submit" class="btn btn-outline-danger btn-sm">Annuler la commande</button>
+                    </form>
+                </div>
+            }
+            else
+            {
+                <p class="text-muted">
+                    @(Model.Order.Status == "Completed"
+                        ? $"Commande déjà validée le {Model.Order.CompletedAt?.ToLocalTime():dd/MM/yyyy HH:mm}."
+                        : "Commande annulée.")
+                </p>
+                <a asp-action="Credits" class="btn btn-primary btn-sm">Retour aux crédits</a>
+            }
+        </div>
+    </div>
+</div>
