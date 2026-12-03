@@ -7,125 +7,70 @@
 }
 
 <div class="mb-3">
-    <a asp-action="Credits" class="small text-secondary text-decoration-none">&larr; Retour à mes crédits</a>
+    <a asp-action="Credits" class="small">&larr; Retour à mes crédits</a>
 </div>
 
 <div class="row justify-content-center">
-    <div class="col-lg-8">
-        <div class="sl-surface p-4 p-md-5">
-            <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 pb-4 mb-4 border-bottom">
-                <div class="d-flex align-items-center gap-3">
-                    <span class="sl-provider-logo @(isStripe ? "sl-provider-logo-stripe" : "sl-provider-logo-paypal")">
-                        @(isStripe ? "S" : "P")
-                    </span>
-                    <div>
-                        <h1 class="h4 mb-1">Confirmation d'ajout de crédits</h1>
-                        <div class="small text-secondary">
-                            Référence : <span class="sl-mono fw-semibold text-dark">@Model.Order.ReferenceCode</span>
-                        </div>
-                    </div>
-                </div>
+    <div class="col-lg-7">
+        <div class="sl-surface p-4">
+            <h1 class="h4 mb-1">Confirmation d'ajout de crédits</h1>
+            <p class="small text-muted mb-3">
+                Référence : <span class="sl-mono">@Model.Order.ReferenceCode</span> · Statut : <strong>@Model.Order.Status</strong>
+            </p>
 
-                @if (Model.Order.Status == "Completed")
-                {
-                    <span class="sl-pill sl-pill-success">Validée</span>
-                }
-                else if (Model.Order.Status == "Cancelled")
-                {
-                    <span class="sl-pill sl-pill-neutral">Annulée</span>
-                }
-                else
-                {
-                    <span class="sl-pill sl-pill-accent">En attente de paiement</span>
-                }
-            </div>
-
-            <!-- Récapitulatif -->
-            <div class="row g-3 mb-4">
-                <div class="col-sm-4">
-                    <div class="sl-stat-card h-100">
-                        <div class="sl-stat-label">Méthode</div>
-                        <div class="fw-semibold" style="font-size: 1.15rem;">@Model.Order.PaymentProvider</div>
-                        <div class="small text-muted mt-1">@(isStripe ? "Carte crédit / débit" : "PayPal Express")</div>
-                    </div>
-                </div>
-                <div class="col-sm-4">
-                    <div class="sl-stat-card h-100">
-                        <div class="sl-stat-label">Montant à créditer</div>
-                        <div class="sl-stat-value" style="color: var(--sl-brand);">+@Model.Order.Amount.ToString("C2")</div>
-                    </div>
-                </div>
-                <div class="col-sm-4">
-                    <div class="sl-stat-card h-100">
-                        <div class="sl-stat-label">Nouveau solde prévu</div>
-                        <div class="sl-stat-value" style="color: var(--sl-success);">@Model.ProjectedBalance.ToString("C2")</div>
-                        <div class="small text-muted sl-mono mt-1">Actuel : @Model.CurrentBalance.ToString("C2")</div>
-                    </div>
-                </div>
-            </div>
+            <table class="table table-bordered table-sm mb-4">
+                <tbody>
+                    <tr>
+                        <th class="table-light" style="width: 45%;">Méthode</th>
+                        <td>@Model.Order.PaymentProvider</td>
+                    </tr>
+                    <tr>
+                        <th class="table-light">Montant à créditer</th>
+                        <td class="sl-mono fw-semibold">+@Model.Order.Amount.ToString("C2")</td>
+                    </tr>
+                    <tr>
+                        <th class="table-light">Solde actuel</th>
+                        <td class="sl-mono">@Model.CurrentBalance.ToString("C2")</td>
+                    </tr>
+                    <tr>
+                        <th class="table-light">Nouveau solde prévu</th>
+                        <td class="sl-mono fw-semibold text-success">@Model.ProjectedBalance.ToString("C2")</td>
+                    </tr>
+                </tbody>
+            </table>
 
             @if (isPending)
             {
-                <!-- Passerelle Stripe / PayPal -->
-                <div class="p-4 rounded-3 mb-4" style="background-color: var(--sl-surface-hover); border: 1px solid var(--sl-border);">
-                    <div class="d-flex justify-content-between align-items-center mb-2">
-                        <span class="fw-semibold">Passerelle @Model.Order.PaymentProvider</span>
-                        @if (Model.IsProviderConfigured)
-                        {
-                            <span class="sl-pill sl-pill-success">Configurée</span>
-                        }
-                        else
-                        {
-                            <span class="sl-pill sl-pill-neutral">Clés API non configurées</span>
-                        }
-                    </div>
-
-                    @if (isStripe)
+                <div class="mb-3">
+                    <button type="button" class="btn btn-primary w-100" disabled="@(!Model.IsProviderConfigured)">
+                        Payer @Model.Order.Amount.ToString("C2") avec @Model.Order.PaymentProvider @(Model.IsProviderConfigured ? "" : "(API non configurée)")
+                    </button>
+                    @if (!Model.IsProviderConfigured)
                     {
-                        <p class="small text-secondary mb-3">
-                            Paiement par carte bancaire via <strong>Stripe Checkout</strong>. Ajoutez vos clés <code>Payments:Stripe</code> dans <code>appsettings.json</code> pour activer la redirection réelle vers Stripe.
-                        </p>
-                        <button type="button" class="btn sl-btn-stripe w-100 py-2" disabled="@(!Model.IsProviderConfigured)">
-                            Payer @Model.Order.Amount.ToString("C2") avec Stripe @(Model.IsProviderConfigured ? "" : "(API non configurée)")
-                        </button>
-                    }
-                    else
-                    {
-                        <p class="small text-secondary mb-3">
-                            Paiement via <strong>PayPal Orders</strong>. Ajoutez vos identifiants <code>Payments:PayPal</code> dans <code>appsettings.json</code> pour activer la redirection réelle vers PayPal.
-                        </p>
-                        <button type="button" class="btn sl-btn-paypal w-100 py-2" disabled="@(!Model.IsProviderConfigured)">
-                            Payer @Model.Order.Amount.ToString("C2") avec PayPal @(Model.IsProviderConfigured ? "" : "(API non configurée)")
-                        </button>
+                        <div class="form-text">
+                            Configurez <code>Payments:@(isStripe ? "Stripe" : "PayPal")</code> dans <code>appsettings.json</code> pour activer le paiement réel.
+                        </div>
                     }
                 </div>
 
-                <!-- Zone DEV pour valider la commande -->
                 @if (Model.EnableDevValidation)
                 {
-                    <div class="sl-dev-zone mb-4">
-                        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
-                            <div class="d-flex align-items-center gap-2">
-                                <span class="sl-dev-badge">DEV</span>
-                                <span class="fw-semibold" style="color: #78350f;">Validation manuelle de développement</span>
-                            </div>
+                    <div class="sl-dev-zone mb-3">
+                        <div class="small mb-2">
+                            <strong>Mode DEV :</strong> valide la commande et crédite immédiatement @Model.Order.Amount.ToString("C2").
                         </div>
-                        <p class="small mb-3" style="color: #92400e;">
-                            Ce bouton simule un paiement @Model.Order.PaymentProvider confirmé et crédite immédiatement <strong>@Model.Order.Amount.ToString("C2")</strong> sur votre compte parent.
-                        </p>
-
                         <form asp-action="ValidateCreditTopUpDev" asp-route-id="@Model.Order.Id" method="post">
                             @Html.AntiForgeryToken()
-                            <button type="submit" class="btn sl-btn-dev w-100 py-2">
+                            <button type="submit" class="btn sl-btn-dev w-100">
                                 [DEV] Valider la commande d'ajout de crédits (+@Model.Order.Amount.ToString("C2"))
                             </button>
                         </form>
                     </div>
                 }
 
-                <div class="d-flex justify-content-between align-items-center pt-2">
+                <div class="d-flex justify-content-between pt-2 border-top">
                     <a asp-action="Credits" class="btn btn-outline-secondary btn-sm">Laisser en attente</a>
-                    <form asp-action="CancelCreditTopUp" asp-route-id="@Model.Order.Id" method="post" onsubmit="return confirm('Annuler cette commande d\'ajout de crédits ?');">
+                    <form asp-action="CancelCreditTopUp" asp-route-id="@Model.Order.Id" method="post" onsubmit="return confirm('Annuler cette commande ?');">
                         @Html.AntiForgeryToken()
                         <button type="submit" class="btn btn-outline-danger btn-sm">Annuler la commande</button>
                     </form>
@@ -133,14 +78,12 @@
             }
             else
             {
-                <div class="text-center py-3">
-                    <p class="text-secondary mb-3">
-                        @(Model.Order.Status == "Completed"
-                            ? $"Cette commande a déjà été validée le {Model.Order.CompletedAt?.ToLocalTime():dd/MM/yyyy HH:mm}."
-                            : "Cette commande a été annulée.")
-                    </p>
-                    <a asp-action="Credits" class="btn btn-primary">Retour aux crédits</a>
-                </div>
+                <p class="text-muted">
+                    @(Model.Order.Status == "Completed"
+                        ? $"Commande déjà validée le {Model.Order.CompletedAt?.ToLocalTime():dd/MM/yyyy HH:mm}."
+                        : "Commande annulée.")
+                </p>
+                <a asp-action="Credits" class="btn btn-primary btn-sm">Retour aux crédits</a>
             }
         </div>
     </div>

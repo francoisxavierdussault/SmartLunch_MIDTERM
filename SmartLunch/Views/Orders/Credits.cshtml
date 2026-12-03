@@ -9,36 +9,25 @@
 <div class="sl-page-head">
     <div>
         <h1 class="sl-page-title">Crédits du compte</h1>
-        <p class="sl-page-subtitle">Ajoutez des crédits par Stripe ou PayPal, ou consultez vos remboursements et utilisations.</p>
+        <p class="sl-page-subtitle">Ajoutez des crédits (Stripe ou PayPal) et consultez votre historique.</p>
     </div>
-    <div class="sl-stat-card" style="min-width: 220px;">
-        <div class="sl-stat-label">Solde disponible</div>
-        <div class="sl-stat-value" style="color: var(--sl-success);">@Model.Balance.ToString("C2")</div>
+    <div>
+        <span class="text-muted small">Solde disponible :</span>
+        <strong class="sl-mono fs-5 text-success ms-1">@Model.Balance.ToString("C2")</strong>
     </div>
 </div>
 
-<!-- Section Ajouter des crédits -->
-<div class="sl-surface p-4 mb-4">
-    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-        <div>
-            <h2 class="h5 mb-1">Ajouter des crédits</h2>
-            <p class="small text-secondary mb-0">Choisissez un montant et une méthode de paiement pour recharger votre compte parent.</p>
-        </div>
-        @if (Model.EnableDevValidation)
-        {
-            <span class="sl-dev-badge">Mode DEV actif</span>
-        }
-    </div>
+<!-- Ajouter des crédits -->
+<div class="sl-surface p-3 mb-4">
+    <h2 class="h6 mb-3">Ajouter des crédits</h2>
 
     <form asp-action="CreateCreditTopUp" method="post" id="creditTopUpForm">
         @Html.AntiForgeryToken()
 
-        <div class="row g-4">
-            <!-- Étape 1 : Montant -->
-            <div class="col-lg-5">
-                <label class="form-label" for="topUpAmountInput">1. Montant à ajouter (CAD)</label>
-
-                <div class="sl-amount-grid mb-3">
+        <div class="row g-3">
+            <div class="col-md-5">
+                <label class="form-label" for="topUpAmountInput">Montant (CAD)</label>
+                <div class="sl-amount-grid mb-2">
                     @foreach (var preset in presetAmounts)
                     {
                         <button type="button"
@@ -49,10 +38,9 @@
                         </button>
                     }
                 </div>
-
-                <div class="input-group">
+                <div class="input-group input-group-sm" style="max-width: 220px;">
                     <input type="number"
-                           class="form-control sl-mono fw-semibold"
+                           class="form-control sl-mono"
                            id="topUpAmountInput"
                            name="Amount"
                            value="@Model.TopUpInput.Amount.ToString("0.00", CultureInfo.InvariantCulture)"
@@ -61,15 +49,13 @@
                            step="0.50"
                            required
                            oninput="onCustomAmountInput()" />
-                    <span class="input-group-text sl-mono text-secondary">$ CAD</span>
+                    <span class="input-group-text">$ CAD</span>
                 </div>
-                <div class="form-text small">Montant autorisé : entre 1,00 $ et 500,00 $.</div>
             </div>
 
-            <!-- Étape 2 : Méthode de paiement -->
-            <div class="col-lg-7">
-                <label class="form-label d-block">2. Méthode de paiement</label>
-                <div class="row g-3">
+            <div class="col-md-7">
+                <label class="form-label d-block">Méthode de paiement</label>
+                <div class="row g-2">
                     <div class="col-sm-6">
                         <label class="sl-provider-card selected-stripe" id="card_Stripe" for="provider_Stripe">
                             <input class="form-check-input mt-1"
@@ -79,19 +65,12 @@
                                    value="Stripe"
                                    checked
                                    onchange="onProviderChanged('Stripe')" />
-                            <span class="sl-provider-logo sl-provider-logo-stripe" aria-hidden="true">S</span>
                             <div>
-                                <div class="d-flex align-items-center gap-2">
-                                    <span class="fw-semibold">Stripe</span>
-                                    <span class="sl-pill sl-pill-neutral" style="font-size: 0.66rem;">Carte</span>
-                                </div>
-                                <div class="small text-secondary mt-1" style="font-size: 0.78rem;">
-                                    Carte de crédit ou débit (Visa, Mastercard, Amex)
-                                </div>
+                                <div class="fw-semibold">Stripe</div>
+                                <div class="small text-muted">Carte de crédit ou débit</div>
                             </div>
                         </label>
                     </div>
-
                     <div class="col-sm-6">
                         <label class="sl-provider-card" id="card_PayPal" for="provider_PayPal">
                             <input class="form-check-input mt-1"
@@ -100,15 +79,9 @@
                                    id="provider_PayPal"
                                    value="PayPal"
                                    onchange="onProviderChanged('PayPal')" />
-                            <span class="sl-provider-logo sl-provider-logo-paypal" aria-hidden="true">P</span>
                             <div>
-                                <div class="d-flex align-items-center gap-2">
-                                    <span class="fw-semibold">PayPal</span>
-                                    <span class="sl-pill sl-pill-neutral" style="font-size: 0.66rem;">Express</span>
-                                </div>
-                                <div class="small text-secondary mt-1" style="font-size: 0.78rem;">
-                                    Compte PayPal ou paiement sécurisé PayPal
-                                </div>
+                                <div class="fw-semibold">PayPal</div>
+                                <div class="small text-muted">Compte PayPal</div>
                             </div>
                         </label>
                     </div>
@@ -116,36 +89,22 @@
             </div>
         </div>
 
-        <!-- Résumé et boutons d'action -->
-        <div class="mt-4 pt-3 border-top d-flex flex-wrap justify-content-between align-items-center gap-3">
-            <div class="d-flex flex-wrap align-items-center gap-4">
-                <div>
-                    <div class="small text-muted" style="font-size: 0.72rem;">Montant de recharge</div>
-                    <div class="sl-mono fw-semibold" style="font-size: 1.15rem;" id="summaryAmountDisplay">25,00 $</div>
-                </div>
-                <div>
-                    <div class="small text-muted" style="font-size: 0.72rem;">Méthode choisie</div>
-                    <div class="fw-semibold" id="summaryProviderDisplay">Stripe</div>
-                </div>
-                <div>
-                    <div class="small text-muted" style="font-size: 0.72rem;">Solde après recharge</div>
-                    <div class="sl-mono fw-semibold" style="font-size: 1.15rem; color: var(--sl-success);" id="summaryProjectedDisplay">
-                        @((Model.Balance + Model.TopUpInput.Amount).ToString("C2"))
-                    </div>
-                </div>
+        <div class="mt-3 pt-3 border-top d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <div class="small text-secondary">
+                Recharge : <strong class="sl-mono text-dark" id="summaryAmountDisplay">25,00 $</strong>
+                (<span id="summaryProviderDisplay">Stripe</span>)
+                &rarr; Nouveau solde : <strong class="sl-mono text-success" id="summaryProjectedDisplay">@((Model.Balance + Model.TopUpInput.Amount).ToString("C2"))</strong>
             </div>
 
-            <div class="d-flex flex-wrap align-items-center gap-2">
-                <button type="submit" class="btn sl-btn-stripe px-4" id="btnCheckoutProvider">
+            <div class="d-flex flex-wrap gap-2">
+                <button type="submit" class="btn btn-primary btn-sm" id="btnCheckoutProvider">
                     Continuer avec Stripe
                 </button>
-
                 @if (Model.EnableDevValidation)
                 {
                     <button type="submit"
                             formaction="@Url.Action("QuickValidateCreditTopUpDev", "Orders")"
-                            class="btn sl-btn-dev px-3"
-                            title="Mode développement : valide immédiatement la commande et crédite le compte">
+                            class="btn sl-btn-dev btn-sm">
                         [DEV] Valider la commande
                     </button>
                 }
@@ -154,59 +113,56 @@
     </form>
 </div>
 
-<!-- Commandes de recharge en attente -->
 @if (Model.PendingTopUpOrders.Any())
 {
-    <div class="sl-surface p-4 mb-4">
-        <div class="d-flex justify-content-between align-items-center mb-3">
-            <h2 class="h6 mb-0">Commandes de recharge en attente (@Model.PendingTopUpOrders.Count)</h2>
-            <span class="sl-pill sl-pill-accent">En attente de validation</span>
-        </div>
-
-        <div class="d-flex flex-column gap-2">
-            @foreach (var pending in Model.PendingTopUpOrders)
-            {
-                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 p-3 rounded-3" style="background-color: var(--sl-surface-hover); border: 1px solid var(--sl-border);">
-                    <div class="d-flex flex-wrap align-items-center gap-3">
-                        <span class="sl-mono fw-semibold small">@pending.ReferenceCode</span>
-                        <span class="sl-pill sl-pill-neutral">@pending.PaymentProvider</span>
-                        <span class="sl-mono fw-semibold" style="color: var(--sl-success);">+@pending.Amount.ToString("C2")</span>
-                        <span class="small text-muted sl-mono">@pending.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</span>
-                    </div>
-
-                    <div class="d-flex align-items-center gap-2">
-                        <a asp-action="CreditCheckout" asp-route-id="@pending.Id" class="btn btn-outline-primary btn-sm">
-                            Ouvrir le paiement
-                        </a>
-                        @if (Model.EnableDevValidation)
-                        {
-                            <form asp-action="ValidateCreditTopUpDev" asp-route-id="@pending.Id" method="post" class="d-inline">
-                                @Html.AntiForgeryToken()
-                                <button type="submit" class="btn sl-btn-dev btn-sm">[DEV] Valider</button>
-                            </form>
-                        }
-                        <form asp-action="CancelCreditTopUp" asp-route-id="@pending.Id" method="post" class="d-inline">
-                            @Html.AntiForgeryToken()
-                            <button type="submit" class="btn btn-outline-danger btn-sm">Annuler</button>
-                        </form>
-                    </div>
-                </div>
-            }
+    <div class="sl-surface p-3 mb-4">
+        <h2 class="h6 mb-2">Commandes en attente (@Model.PendingTopUpOrders.Count)</h2>
+        <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th>Référence</th>
+                        <th>Méthode</th>
+                        <th>Montant</th>
+                        <th>Date</th>
+                        <th class="text-end">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var pending in Model.PendingTopUpOrders)
+                    {
+                        <tr>
+                            <td class="sl-mono small">@pending.ReferenceCode</td>
+                            <td>@pending.PaymentProvider</td>
+                            <td class="sl-mono text-success fw-semibold">+@pending.Amount.ToString("C2")</td>
+                            <td class="sl-mono small text-muted">@pending.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</td>
+                            <td class="text-end text-nowrap">
+                                <a asp-action="CreditCheckout" asp-route-id="@pending.Id" class="btn btn-outline-primary btn-sm">Ouvrir</a>
+                                @if (Model.EnableDevValidation)
+                                {
+                                    <form asp-action="ValidateCreditTopUpDev" asp-route-id="@pending.Id" method="post" class="d-inline">
+                                        @Html.AntiForgeryToken()
+                                        <button type="submit" class="btn sl-btn-dev btn-sm">[DEV] Valider</button>
+                                    </form>
+                                }
+                                <form asp-action="CancelCreditTopUp" asp-route-id="@pending.Id" method="post" class="d-inline">
+                                    @Html.AntiForgeryToken()
+                                    <button type="submit" class="btn btn-outline-danger btn-sm">Annuler</button>
+                                </form>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
         </div>
     </div>
 }
 
-<!-- Historique des transactions -->
-<div class="d-flex justify-content-between align-items-center mb-2">
-    <h2 class="h5 mb-0">Historique des transactions</h2>
-    <span class="small text-muted sl-mono">@Model.Transactions.Count transaction(s)</span>
-</div>
+<h2 class="h6 mb-2">Historique des transactions (@Model.Transactions.Count)</h2>
 
 @if (!Model.Transactions.Any())
 {
-    <div class="sl-surface p-5 text-center text-secondary">
-        Aucune transaction de crédit enregistrée.
-    </div>
+    <p class="text-muted">Aucune transaction de crédit enregistrée.</p>
 }
 else
 {
@@ -225,19 +181,10 @@ else
                     @foreach (var tx in Model.Transactions)
                     {
                         <tr>
-                            <td class="sl-mono small text-secondary">@tx.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</td>
-                            <td>
-                                @if (tx.Type == "Added")
-                                {
-                                    <span class="sl-pill sl-pill-success">Crédit ajouté</span>
-                                }
-                                else
-                                {
-                                    <span class="sl-pill sl-pill-neutral">Crédit utilisé</span>
-                                }
-                            </td>
+                            <td class="sl-mono small text-muted">@tx.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</td>
+                            <td>@(tx.Type == "Added" ? "Crédit ajouté" : "Crédit utilisé")</td>
                             <td>@tx.Description</td>
-                            <td class="text-end sl-mono fw-semibold" style="color: @(tx.Type == "Added" ? "var(--sl-success)" : "var(--sl-danger)");">
+                            <td class="text-end sl-mono fw-semibold @(tx.Type == "Added" ? "text-success" : "text-danger")">
                                 @(tx.Type == "Added" ? "+" : "-")@tx.Amount.ToString("C2")
                             </td>
                         </tr>
@@ -260,7 +207,6 @@ else
             const input = document.getElementById('topUpAmountInput');
             const parsed = parseFloat(input.value);
             const amount = Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
-
             const selectedProvider = document.querySelector('input[name="PaymentProvider"]:checked')?.value || 'Stripe';
 
             document.getElementById('summaryAmountDisplay').innerText = formatCad(amount);
@@ -270,18 +216,14 @@ else
             const checkoutBtn = document.getElementById('btnCheckoutProvider');
             if (checkoutBtn) {
                 checkoutBtn.innerText = 'Continuer avec ' + selectedProvider;
-                checkoutBtn.classList.toggle('sl-btn-stripe', selectedProvider === 'Stripe');
-                checkoutBtn.classList.toggle('sl-btn-paypal', selectedProvider === 'PayPal');
             }
         }
 
         function selectPresetAmount(amount, clickedBtn) {
             const input = document.getElementById('topUpAmountInput');
             input.value = amount.toFixed(2);
-
             document.querySelectorAll('.sl-amount-chip').forEach(btn => btn.classList.remove('active'));
             if (clickedBtn) clickedBtn.classList.add('active');
-
             updateSummary();
         }
 
@@ -296,12 +238,8 @@ else
         }
 
         function onProviderChanged(provider) {
-            const stripeCard = document.getElementById('card_Stripe');
-            const paypalCard = document.getElementById('card_PayPal');
-
-            stripeCard.classList.toggle('selected-stripe', provider === 'Stripe');
-            paypalCard.classList.toggle('selected-paypal', provider === 'PayPal');
-
+            document.getElementById('card_Stripe').classList.toggle('selected-stripe', provider === 'Stripe');
+            document.getElementById('card_PayPal').classList.toggle('selected-paypal', provider === 'PayPal');
             updateSummary();
         }
 

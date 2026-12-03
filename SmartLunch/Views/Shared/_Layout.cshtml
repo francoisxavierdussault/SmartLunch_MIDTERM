@@ -24,19 +24,16 @@
 <body class="d-flex flex-column min-vh-100">
 
 <header class="sl-header">
-    <nav class="navbar navbar-expand-lg sl-navbar">
+    <nav class="navbar navbar-expand-lg navbar-light sl-navbar">
         <div class="container">
-            <a class="sl-brand" asp-controller="Home" asp-action="Index">
-                <span class="sl-brand-mark"></span>
-                <span>SmartLunch</span>
-            </a>
+            <a class="sl-brand" asp-controller="Home" asp-action="Index">SmartLunch</a>
 
-            <button class="navbar-toggler border-0 shadow-none" type="button" data-bs-toggle="collapse" data-bs-target="#navbarMain" aria-controls="navbarMain" aria-expanded="false" aria-label="Menu">
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarMain" aria-controls="navbarMain" aria-expanded="false" aria-label="Menu">
                 <span class="navbar-toggler-icon"></span>
             </button>
 
             <div class="collapse navbar-collapse" id="navbarMain">
-                <ul class="navbar-nav me-auto mb-2 mb-lg-0 ms-lg-4 gap-1">
+                <ul class="navbar-nav me-auto mb-2 mb-lg-0 ms-lg-3">
                     @if (SignInManager.IsSignedIn(User))
                     {
                         if (isSuperAdmin)
@@ -63,10 +60,10 @@
                         else if (isSchoolAdmin)
                         {
                             <li class="nav-item">
-                                <a class="nav-link @(controller == "AdminOrders" && action == "Index" ? "active" : "")" asp-controller="AdminOrders" asp-action="Index">Commandes du jour</a>
+                                <a class="nav-link @(controller == "AdminOrders" && action == "Index" ? "active" : "")" asp-controller="AdminOrders" asp-action="Index">Commandes</a>
                             </li>
                             <li class="nav-item">
-                                <a class="nav-link @(controller == "AdminMeals" ? "active" : "")" asp-controller="AdminMeals" asp-action="Index">Catalogue repas</a>
+                                <a class="nav-link @(controller == "AdminMeals" ? "active" : "")" asp-controller="AdminMeals" asp-action="Index">Repas</a>
                             </li>
                             <li class="nav-item">
                                 <a class="nav-link @(controller == "AdminMenus" ? "active" : "")" asp-controller="AdminMenus" asp-action="Index">Planification</a>
@@ -75,13 +72,13 @@
                                 <a class="nav-link @(controller == "AdminUsers" ? "active" : "")" asp-controller="AdminUsers" asp-action="Index">Comptes</a>
                             </li>
                             <li class="nav-item">
-                                <a class="nav-link nav-link-danger @(controller == "AdminOrders" && action == "EmergencyCancel" ? "active" : "")" asp-controller="AdminOrders" asp-action="EmergencyCancel">Fermeture d'urgence</a>
+                                <a class="nav-link nav-link-danger @(controller == "AdminOrders" && action == "EmergencyCancel" ? "active" : "")" asp-controller="AdminOrders" asp-action="EmergencyCancel">Urgence</a>
                             </li>
                         }
                         else if (isParent)
                         {
                             <li class="nav-item">
-                                <a class="nav-link @(controller == "Orders" && action == "Calendar" ? "active" : "")" asp-controller="Orders" asp-action="Calendar">Menus &amp; commandes</a>
+                                <a class="nav-link @(controller == "Orders" && action == "Calendar" ? "active" : "")" asp-controller="Orders" asp-action="Calendar">Menus</a>
                             </li>
                             <li class="nav-item">
                                 <a class="nav-link @(controller == "Children" ? "active" : "")" asp-controller="Children" asp-action="Index">Mes enfants</a>
@@ -96,7 +93,7 @@
                     }
                 </ul>
 
-                <div class="d-flex align-items-center gap-2 ms-auto">
+                <div class="d-flex flex-wrap align-items-center gap-2 ms-auto small">
                     @if (SignInManager.IsSignedIn(User))
                     {
                         var currentUser = await UserManager.GetUserAsync(User);
@@ -106,43 +103,28 @@
 
                         @if (currentSchool != null)
                         {
-                            <span class="sl-pill sl-pill-neutral d-none d-xl-inline-flex" title="@currentSchool.Name (@currentSchool.City)" style="max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
-                                @currentSchool.Name
+                            <span class="text-muted d-none d-xl-inline" title="@currentSchool.Name (@currentSchool.City)">
+                                @currentSchool.Name |
                             </span>
                         }
 
                         @if (isParent && currentUser != null)
                         {
-                            <a asp-controller="Orders" asp-action="Credits" class="sl-credit-pill" title="Solde de crédits disponible">
+                            <a asp-controller="Orders" asp-action="Credits" class="text-success fw-semibold text-decoration-none sl-mono">
                                 @currentUser.CreditBalance.ToString("C2")
                             </a>
+                            <span class="text-muted">|</span>
                         }
 
-                        <div class="dropdown">
-                            <button class="sl-user-btn dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
-                                <span>@(currentUser?.FullName ?? User.Identity?.Name)</span>
-                                <span class="sl-pill @(isSuperAdmin ? "sl-pill-danger" : (isSchoolAdmin ? "sl-pill-accent" : "sl-pill-brand"))" style="font-size: 0.68rem;">
-                                    @(isSuperAdmin ? "SuperAdmin" : (isSchoolAdmin ? "Directeur" : "Parent"))
-                                </span>
-                            </button>
-                            <ul class="dropdown-menu dropdown-menu-end">
-                                @if (currentSchool != null)
-                                {
-                                    <li class="px-3 py-1 small text-secondary border-bottom mb-1">
-                                        <div class="fw-semibold text-dark">@currentSchool.Name</div>
-                                        <div style="font-size: 0.72rem;">@currentSchool.City</div>
-                                    </li>
-                                }
-                                <li>
-                                    <form asp-controller="Account" asp-action="Logout" method="post" class="px-1">
-                                        @Html.AntiForgeryToken()
-                                        <button type="submit" class="btn btn-outline-danger btn-sm w-100 text-start border-0">
-                                            Déconnexion
-                                        </button>
-                                    </form>
-                                </li>
-                            </ul>
-                        </div>
+                        <span class="text-dark">
+                            @(currentUser?.FullName ?? User.Identity?.Name)
+                            <span class="text-muted">(@(isSuperAdmin ? "SuperAdmin" : (isSchoolAdmin ? "Directeur" : "Parent")))</span>
+                        </span>
+
+                        <form asp-controller="Account" asp-action="Logout" method="post" class="d-inline">
+                            @Html.AntiForgeryToken()
+                            <button type="submit" class="btn btn-outline-secondary btn-sm">Déconnexion</button>
+                        </form>
                     }
                     else
                     {
@@ -155,10 +137,10 @@
     </nav>
 </header>
 
-<div class="container py-4 flex-grow-1">
+<div class="container py-3 flex-grow-1">
     @if (TempData["Success"] != null)
     {
-        <div class="alert alert-success alert-dismissible fade show mb-4" role="alert">
+        <div class="alert alert-success alert-dismissible fade show mb-3" role="alert">
             @TempData["Success"]
             <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Fermer"></button>
         </div>
@@ -166,7 +148,7 @@
 
     @if (TempData["Error"] != null)
     {
-        <div class="alert alert-danger alert-dismissible fade show mb-4" role="alert">
+        <div class="alert alert-danger alert-dismissible fade show mb-3" role="alert">
             @TempData["Error"]
             <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Fermer"></button>
         </div>
@@ -174,7 +156,7 @@
 
     @if (TempData["Info"] != null)
     {
-        <div class="alert alert-info alert-dismissible fade show mb-4" role="alert">
+        <div class="alert alert-info alert-dismissible fade show mb-3" role="alert">
             @TempData["Info"]
             <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Fermer"></button>
         </div>
@@ -186,9 +168,9 @@
 </div>
 
 <footer class="sl-footer">
-    <div class="container d-flex flex-wrap justify-content-between align-items-center gap-2">
-        <span>SmartLunch &mdash; Cantine scolaire multi-écoles (Grand Montréal)</span>
-        <span class="sl-mono" style="font-size: 0.75rem;">Collège LaSalle &middot; Automne 2026</span>
+    <div class="container d-flex justify-content-between">
+        <span>SmartLunch</span>
+        <span>Collège LaSalle</span>
     </div>
 </footer>
 

@@ -6,33 +6,10 @@
 
 <div class="sl-page-head">
     <div>
-        <span class="sl-pill sl-pill-danger mb-2">SuperAdmin</span>
         <h1 class="sl-page-title">Écoles primaires du Grand Montréal</h1>
-        <p class="sl-page-subtitle">Ajoutez de nouvelles écoles, gérez les écoles actives et accédez à la planification ou aux comptes par école.</p>
+        <p class="sl-page-subtitle">@Model.TotalCount école(s) (@Model.TotalActiveCount actives) · @Model.Cities.Count municipalités</p>
     </div>
-    <a asp-action="Create" class="btn btn-primary">+ Ajouter une école</a>
-</div>
-
-<!-- Statistiques -->
-<div class="row g-3 mb-4">
-    <div class="col-md-4">
-        <div class="sl-stat-card h-100">
-            <div class="sl-stat-label">Écoles trouvées</div>
-            <div class="sl-stat-value">@Model.TotalCount</div>
-        </div>
-    </div>
-    <div class="col-md-4">
-        <div class="sl-stat-card h-100">
-            <div class="sl-stat-label">Écoles actives</div>
-            <div class="sl-stat-value" style="color: var(--sl-success);">@Model.TotalActiveCount</div>
-        </div>
-    </div>
-    <div class="col-md-4">
-        <div class="sl-stat-card h-100">
-            <div class="sl-stat-label">Municipalités couvertes</div>
-            <div class="sl-stat-value">@Model.Cities.Count</div>
-        </div>
-    </div>
+    <a asp-action="Create" class="btn btn-primary btn-sm">+ Ajouter une école</a>
 </div>
 
 <!-- Filtres -->
