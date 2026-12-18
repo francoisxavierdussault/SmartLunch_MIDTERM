@@ -88,6 +88,28 @@ public class OrdersController : Controller
 
     [HttpPost]
     [ValidateAntiForgeryToken]
+    public async Task<IActionResult> TopUpInterac([Bind(Prefix = "InteracTopUp")] InteracTopUpViewModel model)
+    {
+        if (!ModelState.IsValid)
+        {
+            var viewModel = await _orderService.GetParentCreditsAsync(CurrentUserId);
+            if (viewModel == null) return Challenge();
+
+            viewModel.InteracTopUp = model;
+            viewModel.PendingTopUpOrders = await _creditTopUpService.GetPendingTopUpOrdersAsync(CurrentUserId);
+            viewModel.EnableDevValidation = _creditTopUpService.IsDevValidationEnabled;
+            viewModel.IsStripeConfigured = _creditTopUpService.IsStripeConfigured;
+            viewModel.IsPayPalConfigured = _creditTopUpService.IsPayPalConfigured;
+            return View(nameof(Credits), viewModel);
+        }
+
+        var (success, message) = await _orderService.TopUpWithInteracAsync(CurrentUserId, model);
+        TempData[success ? "Success" : "Error"] = message;
+        return RedirectToAction(nameof(Credits));
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
     public async Task<IActionResult> CreateCreditTopUp(AddCreditsInputModel model)
     {
         var (success, message, order) = await _creditTopUpService.CreateTopUpOrderAsync(

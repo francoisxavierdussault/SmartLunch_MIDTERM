@@ -87,7 +87,7 @@
                                 <a class="nav-link @(controller == "Orders" && action == "MyOrders" ? "active" : "")" asp-controller="Orders" asp-action="MyOrders">Historique</a>
                             </li>
                             <li class="nav-item">
-                                <a class="nav-link @(controller == "Orders" && action == "Credits" ? "active" : "")" asp-controller="Orders" asp-action="Credits">Crédits</a>
+                                <a class="nav-link @(controller == "Orders" && (action == "Credits" || action == "TopUpInterac") ? "active" : "")" asp-controller="Orders" asp-action="Credits">Carte &amp; crédits</a>
                             </li>
                         }
                     }
@@ -108,12 +108,22 @@
                             </span>
                         }
 
-                        @if (isParent && currentUser != null)
+                        @if (currentUser != null)
                         {
-                            <a asp-controller="Orders" asp-action="Credits" class="sl-mono">
-                                @currentUser.CreditBalance.ToString("C2")
-                            </a>
-                            <span class="text-muted">/</span>
+                            if (isParent)
+                            {
+                                <a asp-controller="Orders" asp-action="Credits" class="sl-mono">
+                                    @currentUser.CreditBalance.ToString("C2")
+                                </a>
+                                <span class="text-muted">/</span>
+                            }
+                            else if ((isSchoolAdmin || isSuperAdmin) && currentUser.CreditBalance > 0)
+                            {
+                                <a asp-controller="AdminUsers" asp-action="Index" class="sl-mono">
+                                    @currentUser.CreditBalance.ToString("C2")
+                                </a>
+                                <span class="text-muted">/</span>
+                            }
                         }
 
                         <span>

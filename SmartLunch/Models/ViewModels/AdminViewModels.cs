@@ -126,7 +126,31 @@ public class AdminCreateUserViewModel
     public bool IsSuperAdmin { get; set; }
     public List<string> AvailableCities { get; set; } = new();
 
-    [Range(0, 1000, ErrorMessage = "Le solde initial doit être entre 0 $ et 1000 $.")]
-    [Display(Name = "Crédit initial ($)")]
+    [Range(0, 5000, ErrorMessage = "Le solde initial doit être entre 0 $ et 5 000 $.")]
+    [Display(Name = "Solde initial ($)")]
     public decimal InitialCredit { get; set; } = 0.00m;
+}
+
+public class AdminBalanceAdjustmentViewModel
+{
+    [Required]
+    public string UserId { get; set; } = string.Empty;
+
+    [Range(0.01, 5000.00, ErrorMessage = "Le montant doit être compris entre 0,01 $ et 5 000,00 $.")]
+    public decimal Amount { get; set; }
+
+    [StringLength(120)]
+    public string? Reason { get; set; }
+}
+
+public class AdminSetBalanceViewModel
+{
+    [Required]
+    public string UserId { get; set; } = string.Empty;
+
+    [Range(0.00, 5000.00, ErrorMessage = "Le solde doit être compris entre 0,00 $ et 5 000,00 $.")]
+    public decimal NewBalance { get; set; }
+
+    [StringLength(120)]
+    public string? Reason { get; set; }
 }

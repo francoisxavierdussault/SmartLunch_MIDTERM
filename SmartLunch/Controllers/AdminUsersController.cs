@@ -107,12 +107,34 @@ public class AdminUsersController : Controller
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> AddCredit(string id, decimal amount)
+    public async Task<IActionResult> AddCredit(AdminBalanceAdjustmentViewModel model, int? returnSchoolId)
     {
+        if (!ModelState.IsValid)
+        {
+            TempData["Error"] = "Montant invalide. Veuillez saisir une valeur entre 0,01 $ et 5 000,00 $.";
+            return RedirectToAction(nameof(Index), new { schoolId = IsSuperAdmin ? returnSchoolId : null });
+        }
+
         var adminSchoolId = await GetCurrentAdminSchoolIdAsync();
-        var (success, message) = await _userService.AddCreditAsync(id, amount, adminSchoolId, IsSuperAdmin);
+        var (success, message) = await _userService.AddCreditAsync(model.UserId, model.Amount, adminSchoolId, IsSuperAdmin, model.Reason);
         TempData[success ? "Success" : "Error"] = message;
-        return RedirectToAction(nameof(Index));
+        return RedirectToAction(nameof(Index), new { schoolId = IsSuperAdmin ? returnSchoolId : null });
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> UpdateBalance(AdminSetBalanceViewModel model, int? returnSchoolId)
+    {
+        if (!ModelState.IsValid)
+        {
+            TempData["Error"] = "Solde invalide. Veuillez saisir une valeur entre 0,00 $ et 5 000,00 $.";
+            return RedirectToAction(nameof(Index), new { schoolId = IsSuperAdmin ? returnSchoolId : null });
+        }
+
+        var adminSchoolId = await GetCurrentAdminSchoolIdAsync();
+        var (success, message) = await _userService.UpdateBalanceAsync(model.UserId, model.NewBalance, adminSchoolId, IsSuperAdmin, model.Reason);
+        TempData[success ? "Success" : "Error"] = message;
+        return RedirectToAction(nameof(Index), new { schoolId = IsSuperAdmin ? returnSchoolId : null });
     }
 
     [HttpPost]

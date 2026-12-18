@@ -1,4 +1,5 @@
 @model SmartLunch.Models.ViewModels.AdminUsersIndexViewModel
+@using System.Globalization
 
 @{
     ViewData["Title"] = "Gestion des comptes";
@@ -17,8 +18,8 @@
         <h1 class="sl-page-title">Gestion des comptes</h1>
         <p class="sl-page-subtitle">
             @(Model.IsSuperAdmin
-                ? "Gérez les parents, directeurs d'écoles et comptes SuperAdmin sur l'ensemble du réseau."
-                : "Créez et gérez les comptes parents et administrateurs de votre école.")
+                ? "Gérez les comptes et soldes des parents, directeurs d'écoles et SuperAdmin."
+                : "Créez et gérez les comptes et soldes des parents et directeurs de votre école.")
         </p>
     </div>
 
@@ -49,13 +50,15 @@
                     <th>Rôle</th>
                     <th>École primaire</th>
                     <th>Enfants</th>
-                    <th>Crédits</th>
+                    <th>Solde</th>
                     <th class="text-end">Actions</th>
                 </tr>
             </thead>
             <tbody>
                 @foreach (var user in Model.Users)
                 {
+                    var balanceInvariant = user.CreditBalance.ToString("0.00", CultureInfo.InvariantCulture);
+                    var roleLabel = user.Role == "SuperAdmin" ? "SuperAdmin" : (user.Role == "Administrator" ? "Directeur" : "Parent");
                     <tr>
                         <td class="fw-semibold">@user.FullName</td>
                         <td class="sl-mono small text-secondary">@user.Email</td>
@@ -86,29 +89,31 @@
                         </td>
                         <td class="sl-mono">@(user.Role == "Parent" ? user.ChildrenCount.ToString() : "—")</td>
                         <td class="sl-mono fw-semibold" style="color: @(user.CreditBalance > 0 ? "var(--sl-success)" : "var(--sl-ink-secondary)");">
-                            @(user.Role == "Parent" ? user.CreditBalance.ToString("C2") : "—")
+                            @user.CreditBalance.ToString("C2")
                         </td>
                         <td class="text-end text-nowrap">
-                            @if (user.Role == "Parent")
-                            {
-                                <form asp-action="AddCredit" method="post" class="d-inline-flex align-items-center gap-1 me-2">
-                                    @Html.AntiForgeryToken()
-                                    <input type="hidden" name="id" value="@user.Id" />
-                                    <input type="number" name="amount" value="10" step="0.50" min="0.50" class="form-control form-control-sm sl-mono" style="width: 78px;" />
-                                    <button type="submit" class="btn btn-outline-primary btn-sm">+ Crédit</button>
-                                </form>
-                            }
+                            <button type="button"
+                                    class="btn btn-outline-primary btn-sm me-1"
+                                    data-bs-toggle="modal"
+                                    data-bs-target="#balanceModal"
+                                    data-user-id="@user.Id"
+                                    data-user-name="@user.FullName"
+                                    data-user-role="@roleLabel"
+                                    data-user-balance="@balanceInvariant"
+                                    data-user-balance-display="@user.CreditBalance.ToString("C2")">
+                                Gérer le solde
+                            </button>
 
                             @if (user.Id != Model.CurrentUserId)
                             {
-                                <form asp-action="Delete" asp-route-id="@user.Id" method="post" class="d-inline" onsubmit="return confirm('Supprimer définitivement le compte de @user.FullName ?');">
+                                <form asp-action="Delete" asp-route-id="@user.Id" method="post" class="d-inline" onsubmit="return confirm('Supprimer définitivement ce compte ?');">
                                     @Html.AntiForgeryToken()
                                     <button type="submit" class="btn btn-outline-danger btn-sm">Supprimer</button>
                                 </form>
                             }
                             else
                             {
-                                <span class="small text-muted">Compte actuel</span>
+                                <span class="small text-muted ms-1">Compte actuel</span>
                             }
                         </td>
                     </tr>
@@ -117,3 +122,102 @@
         </table>
     </div>
 </div>
+
+<div class="modal fade" id="balanceModal" tabindex="-1" aria-labelledby="balanceModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header border-bottom">
+                <div>
+                    <h5 class="modal-title mb-0" id="balanceModalLabel">Gérer le solde</h5>
+                    <div class="small text-secondary">
+                        <span id="modalUserName"></span>
+                        · <span id="modalUserRole"></span>
+                        · Solde actuel : <strong class="sl-mono text-dark" id="modalCurrentBalance"></strong>
+                    </div>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button>
+            </div>
+
+            <div class="modal-body p-4">
+                <ul class="nav sl-mode-tabs mb-3" role="tablist">
+                    <li class="nav-item flex-fill" role="presentation">
+                        <button class="nav-link active w-100" id="tab-add" data-bs-toggle="tab" data-bs-target="#pane-add" type="button" role="tab">
+                            Ajouter un crédit
+                        </button>
+                    </li>
+                    <li class="nav-item flex-fill" role="presentation">
+                        <button class="nav-link w-100" id="tab-set" data-bs-toggle="tab" data-bs-target="#pane-set" type="button" role="tab">
+                            Modifier le solde exact
+                        </button>
+                    </li>
+                </ul>
+
+                <div class="tab-content">
+                    <div class="tab-pane fade show active" id="pane-add" role="tabpanel">
+                        <form asp-action="AddCredit" method="post">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="UserId" id="addUserId" />
+                            <input type="hidden" name="returnSchoolId" value="@Model.FilterSchoolId" />
+
+                            <div class="mb-3">
+                                <label for="addAmount" class="form-label">Montant à ajouter ($)</label>
+                                <input type="number" name="Amount" id="addAmount" step="0.01" min="0.01" max="5000" value="10.00" class="form-control form-control-sm sl-mono" required />
+                            </div>
+
+                            <div class="mb-3">
+                                <label for="addReason" class="form-label">Motif (optionnel)</label>
+                                <input type="text" name="Reason" id="addReason" maxlength="120" class="form-control form-control-sm" placeholder="ex. : Dépôt comptant, ajustement" />
+                            </div>
+
+                            <div class="d-flex justify-content-end gap-2 pt-2 border-top">
+                                <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Annuler</button>
+                                <button type="submit" class="btn btn-primary btn-sm">Ajouter le crédit</button>
+                            </div>
+                        </form>
+                    </div>
+
+                    <div class="tab-pane fade" id="pane-set" role="tabpanel">
+                        <form asp-action="UpdateBalance" method="post">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="UserId" id="setUserId" />
+                            <input type="hidden" name="returnSchoolId" value="@Model.FilterSchoolId" />
+
+                            <div class="mb-3">
+                                <label for="setNewBalance" class="form-label">Nouveau solde exact ($)</label>
+                                <input type="number" name="NewBalance" id="setNewBalance" step="0.01" min="0.00" max="5000" class="form-control form-control-sm sl-mono" required />
+                                <div class="form-text">Remplace directement le solde et enregistre l'écart dans l'historique.</div>
+                            </div>
+
+                            <div class="mb-3">
+                                <label for="setReason" class="form-label">Motif (optionnel)</label>
+                                <input type="text" name="Reason" id="setReason" maxlength="120" class="form-control form-control-sm" placeholder="ex. : Correction manuelle" />
+                            </div>
+
+                            <div class="d-flex justify-content-end gap-2 pt-2 border-top">
+                                <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Annuler</button>
+                                <button type="submit" class="btn btn-primary btn-sm">Enregistrer le solde</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        const balanceModal = document.getElementById('balanceModal');
+        balanceModal.addEventListener('show.bs.modal', function (event) {
+            const btn = event.relatedTarget;
+            document.getElementById('modalUserName').innerText = btn.getAttribute('data-user-name');
+            document.getElementById('modalUserRole').innerText = btn.getAttribute('data-user-role');
+            document.getElementById('modalCurrentBalance').innerText = btn.getAttribute('data-user-balance-display');
+            document.getElementById('addUserId').value = btn.getAttribute('data-user-id');
+            document.getElementById('setUserId').value = btn.getAttribute('data-user-id');
+            document.getElementById('setNewBalance').value = btn.getAttribute('data-user-balance');
+            document.getElementById('addReason').value = '';
+            document.getElementById('setReason').value = '';
+        });
+    </script>
+}

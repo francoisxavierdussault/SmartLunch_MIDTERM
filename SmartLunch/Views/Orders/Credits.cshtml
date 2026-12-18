@@ -2,14 +2,14 @@
 @using System.Globalization
 
 @{
-    ViewData["Title"] = "Mes crédits";
+    ViewData["Title"] = "Carte virtuelle et crédits";
     decimal[] presetAmounts = [10m, 25m, 50m, 100m];
 }
 
 <div class="sl-page-head">
     <div>
-        <h1 class="sl-page-title">Crédits du compte</h1>
-        <p class="sl-page-subtitle">Ajoutez des crédits (Stripe ou PayPal) et consultez votre historique.</p>
+        <h1 class="sl-page-title">Carte virtuelle et crédits</h1>
+        <p class="sl-page-subtitle">Rechargez votre carte virtuelle par virement Interac ou via Stripe / PayPal et consultez votre historique.</p>
     </div>
     <div>
         <span class="text-muted small">Solde disponible :</span>
@@ -17,8 +17,114 @@
     </div>
 </div>
 
+<div class="row g-3 mb-4">
+    <div class="col-lg-5 d-flex flex-column gap-2">
+        <div class="sl-vcard">
+            <div class="d-flex justify-content-between align-items-start">
+                <div>
+                    <div class="fw-bold">SmartLunch</div>
+                    <div class="sl-vcard-label">Carte prépayée scolaire</div>
+                </div>
+                <span class="sl-vcard-status">Active</span>
+            </div>
+
+            <div class="my-3">
+                <div class="sl-vcard-label mb-1">Solde disponible</div>
+                <div class="sl-vcard-balance">@Model.Balance.ToString("C2")</div>
+            </div>
+
+            <div class="d-flex justify-content-between align-items-end">
+                <div>
+                    <div class="sl-vcard-number mb-2">@Model.CardNumber</div>
+                    <div class="sl-vcard-label">Titulaire</div>
+                    <div class="fw-semibold small">@Model.CardholderName</div>
+                </div>
+                <div class="sl-vcard-chip" aria-hidden="true"></div>
+            </div>
+        </div>
+
+        <div class="sl-interac-info">
+            <div class="d-flex justify-content-between align-items-center mb-1">
+                <span class="fw-semibold">Dépôt automatique Interac</span>
+                <span class="sl-interac-tag">Interac</span>
+            </div>
+            <div class="text-secondary mb-1">
+                Destinataire : <span class="sl-mono text-dark fw-semibold">paiement@smartlunch.ca</span>
+            </div>
+            <div class="text-muted small">
+                Simulation de démonstration : aucun fonds réel n'est prélevé. Le montant est crédité instantanément sur la carte.
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-7">
+        <div class="sl-surface p-3 h-100 d-flex flex-column">
+            <div class="d-flex justify-content-between align-items-center pb-2 mb-3 border-bottom">
+                <div>
+                    <h2 class="h6 mb-0">Recharger par virement Interac</h2>
+                    <span class="small text-muted">Transfert simulé vers votre carte virtuelle</span>
+                </div>
+                <span class="sl-interac-tag">Interac</span>
+            </div>
+
+            <form asp-action="TopUpInterac" method="post" class="d-flex flex-column flex-grow-1">
+                @Html.AntiForgeryToken()
+                <div asp-validation-summary="ModelOnly" class="text-danger small mb-2"></div>
+
+                <div class="mb-3">
+                    <label class="form-label d-block">Montant rapide</label>
+                    <div class="sl-amount-grid">
+                        @foreach (var preset in presetAmounts)
+                        {
+                            var presetStr = preset.ToString("0.00", CultureInfo.InvariantCulture);
+                            <button type="button"
+                                    class="sl-interac-chip @(Math.Abs(Model.InteracTopUp.Amount - preset) < 0.001m ? "active" : "")"
+                                    data-interac-amount="@presetStr"
+                                    onclick="selectInteracPreset(this)">
+                                +@preset.ToString("0") $
+                            </button>
+                        }
+                    </div>
+                </div>
+
+                <div class="row g-2 mb-3">
+                    <div class="col-sm-5">
+                        <label asp-for="InteracTopUp.Amount" class="form-label"></label>
+                        <input asp-for="InteracTopUp.Amount" type="number" step="0.01" min="1.00" max="500.00"
+                               class="form-control form-control-sm sl-mono" id="interacAmountInput"
+                               value="@Model.InteracTopUp.Amount.ToString("0.00", CultureInfo.InvariantCulture)"
+                               oninput="syncInteracSummary()" />
+                        <span asp-validation-for="InteracTopUp.Amount" class="text-danger small"></span>
+                    </div>
+                    <div class="col-sm-7">
+                        <label asp-for="InteracTopUp.InteracEmail" class="form-label"></label>
+                        <input asp-for="InteracTopUp.InteracEmail" type="email" class="form-control form-control-sm" placeholder="parent@exemple.com" />
+                        <span asp-validation-for="InteracTopUp.InteracEmail" class="text-danger small"></span>
+                    </div>
+                </div>
+
+                <div class="mb-3">
+                    <label asp-for="InteracTopUp.Note" class="form-label"></label>
+                    <input asp-for="InteracTopUp.Note" class="form-control form-control-sm" placeholder="ex. : Repas de la semaine" />
+                    <span asp-validation-for="InteracTopUp.Note" class="text-danger small"></span>
+                </div>
+
+                <div class="mt-auto pt-3 border-top d-flex flex-wrap justify-content-between align-items-center gap-2">
+                    <div class="small text-secondary">
+                        Nouveau solde prévu :
+                        <strong class="sl-mono text-dark" id="interacProjectedDisplay">@((Model.Balance + Model.InteracTopUp.Amount).ToString("C2"))</strong>
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-sm">
+                        Effectuer le virement Interac
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
 <div class="sl-surface p-3 mb-4">
-    <h2 class="h6 mb-3">Ajouter des crédits</h2>
+    <h2 class="h6 mb-3">Autres méthodes (Stripe / PayPal)</h2>
 
     <form asp-action="CreateCreditTopUp" method="post" id="creditTopUpForm">
         @Html.AntiForgeryToken()
@@ -180,10 +286,10 @@ else
                     @foreach (var tx in Model.Transactions)
                     {
                         <tr>
-                            <td class="sl-mono small text-muted">@tx.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</td>
+                            <td class="sl-mono small text-muted text-nowrap">@tx.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</td>
                             <td>@(tx.Type == "Added" ? "Crédit ajouté" : "Crédit utilisé")</td>
                             <td>@tx.Description</td>
-                            <td class="text-end sl-mono fw-semibold @(tx.Type == "Added" ? "text-success" : "text-danger")">
+                            <td class="text-end sl-mono fw-semibold text-nowrap @(tx.Type == "Added" ? "text-success" : "text-danger")">
                                 @(tx.Type == "Added" ? "+" : "-")@tx.Amount.ToString("C2")
                             </td>
                         </tr>
@@ -195,11 +301,28 @@ else
 }
 
 @section Scripts {
+    <partial name="_ValidationScriptsPartial" />
     <script>
         const currentBalance = @Model.Balance.ToString("0.00", CultureInfo.InvariantCulture);
 
         function formatCad(value) {
             return value.toLocaleString('fr-CA', { style: 'currency', currency: 'CAD' });
+        }
+
+        function selectInteracPreset(btn) {
+            const amount = parseFloat(btn.getAttribute('data-interac-amount')) || 0;
+            document.getElementById('interacAmountInput').value = amount.toFixed(2);
+            syncInteracSummary();
+        }
+
+        function syncInteracSummary() {
+            const parsed = parseFloat(document.getElementById('interacAmountInput').value);
+            const amount = Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
+            document.querySelectorAll('.sl-interac-chip').forEach(btn => {
+                const chipVal = parseFloat(btn.getAttribute('data-interac-amount'));
+                btn.classList.toggle('active', Math.abs(chipVal - amount) < 0.001);
+            });
+            document.getElementById('interacProjectedDisplay').innerText = formatCad(currentBalance + amount);
         }
 
         function updateSummary() {
@@ -242,6 +365,9 @@ else
             updateSummary();
         }
 
-        document.addEventListener('DOMContentLoaded', updateSummary);
+        document.addEventListener('DOMContentLoaded', () => {
+            syncInteracSummary();
+            updateSummary();
+        });
     </script>
 }

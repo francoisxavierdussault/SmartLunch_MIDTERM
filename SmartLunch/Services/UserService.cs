@@ -10,7 +10,8 @@ public interface IUserService
 {
     Task<AdminUsersIndexViewModel> GetUsersOverviewAsync(string currentUserId, int? scopeSchoolId, bool isSuperAdmin);
     Task<(bool Success, string? FieldError, List<string> Errors, string Message)> CreateUserAsync(AdminCreateUserViewModel model, int? enforcedSchoolId, bool isSuperAdmin);
-    Task<(bool Success, string Message)> AddCreditAsync(string userId, decimal amount, int? enforcedSchoolId, bool isSuperAdmin);
+    Task<(bool Success, string Message)> AddCreditAsync(string userId, decimal amount, int? enforcedSchoolId, bool isSuperAdmin, string? reason = null);
+    Task<(bool Success, string Message)> UpdateBalanceAsync(string userId, decimal newBalance, int? enforcedSchoolId, bool isSuperAdmin, string? reason = null);
     Task<(bool Success, string Message)> DeleteUserAsync(string userId, string currentUserId, int? enforcedSchoolId, bool isSuperAdmin);
 }
 
@@ -117,7 +118,7 @@ public class UserService : IUserService
             }
         }
 
-        var initialCredit = roleToAssign == "Parent" ? model.InitialCredit : 0.00m;
+        var initialCredit = Math.Round(model.InitialCredit, 2);
 
         var user = new ApplicationUser
         {
@@ -164,11 +165,13 @@ public class UserService : IUserService
         string userId,
         decimal amount,
         int? enforcedSchoolId,
-        bool isSuperAdmin)
+        bool isSuperAdmin,
+        string? reason = null)
     {
-        if (amount <= 0)
+        amount = Math.Round(amount, 2);
+        if (amount <= 0 || amount > 5000.00m)
         {
-            return (false, "Le montant du crédit doit être supérieur à 0 $.");
+            return (false, "Le montant du crédit doit être compris entre 0,01 $ et 5 000,00 $.");
         }
 
         var user = await _context.Users.FirstOrDefaultAsync(u => u.Id == userId);
@@ -182,6 +185,8 @@ public class UserService : IUserService
             return (false, "Action non autorisée : ce compte appartient à une autre école.");
         }
 
+        var suffix = string.IsNullOrWhiteSpace(reason) ? string.Empty : $" — {reason.Trim()}";
+
         await using var transaction = await _context.Database.BeginTransactionAsync();
 
         user.CreditBalance += amount;
@@ -191,13 +196,64 @@ public class UserService : IUserService
             Amount = amount,
             Type = "Added",
             CreatedAt = DateTime.UtcNow,
-            Description = "Crédit ajouté par l'administrateur"
+            Description = $"Crédit ajouté par l'administrateur{suffix}"
         });
 
         await _context.SaveChangesAsync();
         await transaction.CommitAsync();
 
-        return (true, $"Un crédit de {amount:C2} a été ajouté au compte de {user.FullName}.");
+        return (true, $"Un crédit de {amount:C2} a été ajouté au compte de {user.FullName} (nouveau solde : {user.CreditBalance:C2}).");
+    }
+
+    public async Task<(bool Success, string Message)> UpdateBalanceAsync(
+        string userId,
+        decimal newBalance,
+        int? enforcedSchoolId,
+        bool isSuperAdmin,
+        string? reason = null)
+    {
+        newBalance = Math.Round(newBalance, 2);
+        if (newBalance < 0 || newBalance > 5000.00m)
+        {
+            return (false, "Le nouveau solde doit être compris entre 0,00 $ et 5 000,00 $.");
+        }
+
+        var user = await _context.Users.FirstOrDefaultAsync(u => u.Id == userId);
+        if (user == null)
+        {
+            return (false, "Compte introuvable.");
+        }
+
+        if (!isSuperAdmin && user.SchoolId != enforcedSchoolId)
+        {
+            return (false, "Action non autorisée : ce compte appartient à une autre école.");
+        }
+
+        var oldBalance = user.CreditBalance;
+        var delta = newBalance - oldBalance;
+        if (delta == 0)
+        {
+            return (true, $"Le solde de {user.FullName} est déjà de {newBalance:C2}.");
+        }
+
+        var suffix = string.IsNullOrWhiteSpace(reason) ? string.Empty : $" — {reason.Trim()}";
+
+        await using var transaction = await _context.Database.BeginTransactionAsync();
+
+        user.CreditBalance = newBalance;
+        _context.CreditTransactions.Add(new CreditTransaction
+        {
+            ParentId = user.Id,
+            Amount = Math.Abs(delta),
+            Type = delta > 0 ? "Added" : "Used",
+            CreatedAt = DateTime.UtcNow,
+            Description = $"Ajustement du solde par l'administrateur ({oldBalance:C2} → {newBalance:C2}){suffix}"
+        });
+
+        await _context.SaveChangesAsync();
+        await transaction.CommitAsync();
+
+        return (true, $"Le solde de {user.FullName} a été modifié : {oldBalance:C2} → {newBalance:C2}.");
     }
 
     public async Task<(bool Success, string Message)> DeleteUserAsync(

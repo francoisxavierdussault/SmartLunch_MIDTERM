@@ -1,4 +1,6 @@
 using System.Globalization;
+using System.Security.Cryptography;
+using System.Text;
 using Microsoft.EntityFrameworkCore;
 using SmartLunch.Data;
 using SmartLunch.Models;
@@ -14,6 +16,7 @@ public interface IOrderService
     Task<ParentOrdersViewModel> GetParentOrdersAsync(string parentId, int? childId);
     Task<(bool Success, string Message)> CancelOrderAsync(string parentId, int orderId);
     Task<ParentCreditsViewModel?> GetParentCreditsAsync(string parentId);
+    Task<(bool Success, string Message)> TopUpWithInteracAsync(string parentId, InteracTopUpViewModel model);
     Task<AdminDailyReportViewModel> GetDailyReportAsync(int schoolId, DateOnly date);
     Task<EmergencyCancelViewModel> BuildEmergencyCancelAsync(int schoolId, DateOnly date);
     Task<(int CancelledCount, decimal TotalRefunded)> EmergencyCancelDayAsync(int schoolId, DateOnly date, string reason);
@@ -431,12 +434,20 @@ public class OrderService : IOrderService
         return (true, $"Commande annulée avec succès. Un crédit de {order.TotalPrice:C2} a été ajouté à votre compte.");
     }
 
+    // Numéro de carte virtuelle déterministe dérivé de l'identifiant
+    private static string BuildVirtualCardNumber(string userId)
+    {
+        var hash = SHA256.HashData(Encoding.UTF8.GetBytes(userId));
+        var lastFour = (BitConverter.ToUInt16(hash, 0) % 10000).ToString("D4");
+        return $"6042 •••• •••• {lastFour}";
+    }
+
     public async Task<ParentCreditsViewModel?> GetParentCreditsAsync(string parentId)
     {
         var parent = await _context.Users
             .AsNoTracking()
             .Where(u => u.Id == parentId)
-            .Select(u => new { u.CreditBalance })
+            .Select(u => new { u.CreditBalance, u.FullName, u.Email })
             .FirstOrDefaultAsync();
 
         if (parent == null) return null;
@@ -447,11 +458,52 @@ public class OrderService : IOrderService
             .OrderByDescending(ct => ct.CreatedAt)
             .ToListAsync();
 
+        var email = parent.Email ?? string.Empty;
         return new ParentCreditsViewModel
         {
             Balance = parent.CreditBalance,
+            CardholderName = string.IsNullOrWhiteSpace(parent.FullName) ? email : parent.FullName,
+            CardNumber = BuildVirtualCardNumber(parentId),
+            UserEmail = email,
+            InteracTopUp = new InteracTopUpViewModel { InteracEmail = email },
             Transactions = transactions
         };
+    }
+
+    public async Task<(bool Success, string Message)> TopUpWithInteracAsync(string parentId, InteracTopUpViewModel model)
+    {
+        var amount = Math.Round(model.Amount, 2);
+        if (amount < 1.00m || amount > 500.00m)
+        {
+            return (false, "Le montant du virement Interac doit être compris entre 1,00 $ et 500,00 $.");
+        }
+
+        var parent = await _context.Users.FirstOrDefaultAsync(u => u.Id == parentId);
+        if (parent == null)
+        {
+            return (false, "Compte introuvable.");
+        }
+
+        var reference = $"INT-{DateTime.UtcNow:yyyyMMdd}-{RandomNumberGenerator.GetHexString(4)}";
+        var senderEmail = model.InteracEmail.Trim().ToLowerInvariant();
+        var note = string.IsNullOrWhiteSpace(model.Note) ? string.Empty : $" — {model.Note.Trim()}";
+
+        await using var transaction = await _context.Database.BeginTransactionAsync();
+
+        parent.CreditBalance += amount;
+        _context.CreditTransactions.Add(new CreditTransaction
+        {
+            ParentId = parent.Id,
+            Amount = amount,
+            Type = "Added",
+            CreatedAt = DateTime.UtcNow,
+            Description = $"Virement Interac (réf. {reference}) depuis {senderEmail}{note}"
+        });
+
+        await _context.SaveChangesAsync();
+        await transaction.CommitAsync();
+
+        return (true, $"Virement Interac simulé accepté (réf. {reference}). {amount:C2} ont été ajoutés à votre carte virtuelle.");
     }
 
     public async Task<AdminDailyReportViewModel> GetDailyReportAsync(int schoolId, DateOnly date)

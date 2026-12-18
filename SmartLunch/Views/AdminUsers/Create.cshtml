@@ -50,7 +50,7 @@
                     </div>
                     <div class="col-md-6" id="creditGroup">
                         <label asp-for="InitialCredit" class="form-label"></label>
-                        <input asp-for="InitialCredit" type="number" step="0.50" min="0" class="form-control sl-mono" />
+                        <input asp-for="InitialCredit" type="number" step="0.50" min="0" max="5000" class="form-control sl-mono" />
                         <span asp-validation-for="InitialCredit" class="text-danger small"></span>
                     </div>
                 </div>
@@ -108,7 +108,6 @@
 
         function toggleRoleFields() {
             const role = document.getElementById('roleSelect').value;
-            document.getElementById('creditGroup').classList.toggle('d-none', role !== 'Parent');
             const schoolGroup = document.getElementById('schoolPickerGroup');
             if (schoolGroup) {
                 schoolGroup.classList.toggle('d-none', role === 'SuperAdmin');

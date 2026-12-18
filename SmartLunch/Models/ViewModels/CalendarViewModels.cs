@@ -1,3 +1,5 @@
+using System.ComponentModel.DataAnnotations;
+
 namespace SmartLunch.Models.ViewModels;
 
 public class ParentCalendarViewModel
@@ -78,12 +80,33 @@ public class ParentOrderItemViewModel
 public class ParentCreditsViewModel
 {
     public decimal Balance { get; set; }
+    public string CardholderName { get; set; } = string.Empty;
+    public string CardNumber { get; set; } = string.Empty;
+    public string UserEmail { get; set; } = string.Empty;
+    public InteracTopUpViewModel InteracTopUp { get; set; } = new();
     public List<CreditTransaction> Transactions { get; set; } = new();
     public List<CreditTopUpOrder> PendingTopUpOrders { get; set; } = new();
     public AddCreditsInputModel TopUpInput { get; set; } = new();
     public bool EnableDevValidation { get; set; }
     public bool IsStripeConfigured { get; set; }
     public bool IsPayPalConfigured { get; set; }
+}
+
+public class InteracTopUpViewModel
+{
+    [Required(ErrorMessage = "Le montant est requis.")]
+    [Range(1.00, 500.00, ErrorMessage = "Le montant doit être compris entre 1,00 $ et 500,00 $.")]
+    [Display(Name = "Montant à transférer ($)")]
+    public decimal Amount { get; set; } = 25.00m;
+
+    [Required(ErrorMessage = "Le courriel Interac est requis.")]
+    [EmailAddress(ErrorMessage = "Format de courriel invalide.")]
+    [Display(Name = "Courriel de l'émetteur Interac")]
+    public string InteracEmail { get; set; } = string.Empty;
+
+    [StringLength(120, ErrorMessage = "Le message ne doit pas dépasser 120 caractères.")]
+    [Display(Name = "Message (optionnel)")]
+    public string? Note { get; set; }
 }
 
 public class AddCreditsInputModel
