@@ -13,15 +13,18 @@ public class AdminUsersController : Controller
     private readonly IUserService _userService;
     private readonly ISchoolService _schoolService;
     private readonly UserManager<ApplicationUser> _userManager;
+    private readonly SignInManager<ApplicationUser> _signInManager;
 
     public AdminUsersController(
         IUserService userService,
         ISchoolService schoolService,
-        UserManager<ApplicationUser> userManager)
+        UserManager<ApplicationUser> userManager,
+        SignInManager<ApplicationUser> signInManager)
     {
         _userService = userService;
         _schoolService = schoolService;
         _userManager = userManager;
+        _signInManager = signInManager;
     }
 
     private string CurrentUserId => _userManager.GetUserId(User) ?? string.Empty;
@@ -135,6 +138,46 @@ public class AdminUsersController : Controller
         var (success, message) = await _userService.UpdateBalanceAsync(model.UserId, model.NewBalance, adminSchoolId, IsSuperAdmin, model.Reason);
         TempData[success ? "Success" : "Error"] = message;
         return RedirectToAction(nameof(Index), new { schoolId = IsSuperAdmin ? returnSchoolId : null });
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    [Authorize(Roles = "Administrator")]
+    public async Task<IActionResult> ChangePassword(AdminChangePasswordViewModel model)
+    {
+        if (IsSuperAdmin)
+        {
+            return Forbid();
+        }
+
+        if (!ModelState.IsValid)
+        {
+            var firstError = ModelState.Values
+                .SelectMany(v => v.Errors)
+                .Select(e => e.ErrorMessage)
+                .FirstOrDefault() ?? "Données invalides pour le changement de mot de passe.";
+            TempData["Error"] = firstError;
+            return RedirectToAction(nameof(Index));
+        }
+
+        var adminSchoolId = await GetCurrentAdminSchoolIdAsync();
+        var (success, message) = await _userService.ChangeUserPasswordAsync(
+            model.UserId,
+            model.NewPassword,
+            adminSchoolId,
+            IsSuperAdmin);
+
+        if (success && model.UserId == CurrentUserId)
+        {
+            var currentUser = await _userManager.GetUserAsync(User);
+            if (currentUser != null)
+            {
+                await _signInManager.RefreshSignInAsync(currentUser);
+            }
+        }
+
+        TempData[success ? "Success" : "Error"] = message;
+        return RedirectToAction(nameof(Index));
     }
 
     [HttpPost]

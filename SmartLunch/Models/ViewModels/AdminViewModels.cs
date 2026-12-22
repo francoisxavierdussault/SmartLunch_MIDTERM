@@ -78,6 +78,7 @@ public class AdminUsersIndexViewModel
 {
     public string CurrentUserId { get; set; } = string.Empty;
     public bool IsSuperAdmin { get; set; }
+    public bool CanChangePasswords { get; set; }
     public int? FilterSchoolId { get; set; }
     public string? ScopeSchoolName { get; set; }
     public List<SchoolLookupDto> QuickSchools { get; set; } = new();
@@ -153,4 +154,22 @@ public class AdminSetBalanceViewModel
 
     [StringLength(120)]
     public string? Reason { get; set; }
+}
+
+public class AdminChangePasswordViewModel
+{
+    [Required]
+    public string UserId { get; set; } = string.Empty;
+
+    [Required(ErrorMessage = "Le nouveau mot de passe est requis.")]
+    [StringLength(100, ErrorMessage = "Le mot de passe doit comporter entre {2} et {1} caractères.", MinimumLength = 4)]
+    [DataType(DataType.Password)]
+    [Display(Name = "Nouveau mot de passe")]
+    public string NewPassword { get; set; } = string.Empty;
+
+    [Required(ErrorMessage = "La confirmation du mot de passe est requise.")]
+    [Compare(nameof(NewPassword), ErrorMessage = "Les deux mots de passe ne correspondent pas.")]
+    [DataType(DataType.Password)]
+    [Display(Name = "Confirmer le mot de passe")]
+    public string ConfirmPassword { get; set; } = string.Empty;
 }

@@ -12,6 +12,7 @@ public interface IUserService
     Task<(bool Success, string? FieldError, List<string> Errors, string Message)> CreateUserAsync(AdminCreateUserViewModel model, int? enforcedSchoolId, bool isSuperAdmin);
     Task<(bool Success, string Message)> AddCreditAsync(string userId, decimal amount, int? enforcedSchoolId, bool isSuperAdmin, string? reason = null);
     Task<(bool Success, string Message)> UpdateBalanceAsync(string userId, decimal newBalance, int? enforcedSchoolId, bool isSuperAdmin, string? reason = null);
+    Task<(bool Success, string Message)> ChangeUserPasswordAsync(string userId, string newPassword, int? directorSchoolId, bool isSuperAdmin);
     Task<(bool Success, string Message)> DeleteUserAsync(string userId, string currentUserId, int? enforcedSchoolId, bool isSuperAdmin);
 }
 
@@ -82,6 +83,7 @@ public class UserService : IUserService
         {
             CurrentUserId = currentUserId,
             IsSuperAdmin = isSuperAdmin,
+            CanChangePasswords = !isSuperAdmin,
             FilterSchoolId = scopeSchoolId,
             ScopeSchoolName = scopeSchoolName,
             Users = users
@@ -254,6 +256,49 @@ public class UserService : IUserService
         await transaction.CommitAsync();
 
         return (true, $"Le solde de {user.FullName} a été modifié : {oldBalance:C2} → {newBalance:C2}.");
+    }
+
+    public async Task<(bool Success, string Message)> ChangeUserPasswordAsync(
+        string userId,
+        string newPassword,
+        int? directorSchoolId,
+        bool isSuperAdmin)
+    {
+        if (isSuperAdmin)
+        {
+            return (false, "Action réservée exclusivement aux directeurs d'école.");
+        }
+
+        if (!directorSchoolId.HasValue)
+        {
+            return (false, "Action non autorisée : aucune école n'est associée à votre compte directeur.");
+        }
+
+        if (string.IsNullOrWhiteSpace(newPassword) || newPassword.Length < 4 || newPassword.Length > 100)
+        {
+            return (false, "Le nouveau mot de passe doit comporter entre 4 et 100 caractères.");
+        }
+
+        var user = await _context.Users.FirstOrDefaultAsync(u => u.Id == userId);
+        if (user == null)
+        {
+            return (false, "Compte introuvable.");
+        }
+
+        if (user.SchoolId != directorSchoolId.Value || await _userManager.IsInRoleAsync(user, "SuperAdmin"))
+        {
+            return (false, "Action non autorisée : vous ne pouvez modifier le mot de passe que des comptes de votre école.");
+        }
+
+        var token = await _userManager.GeneratePasswordResetTokenAsync(user);
+        var result = await _userManager.ResetPasswordAsync(user, token, newPassword);
+        if (!result.Succeeded)
+        {
+            var details = string.Join(" ", result.Errors.Select(e => e.Description));
+            return (false, $"Impossible de modifier le mot de passe : {details}");
+        }
+
+        return (true, $"Le mot de passe du compte de {user.FullName} a été mis à jour.");
     }
 
     public async Task<(bool Success, string Message)> DeleteUserAsync(

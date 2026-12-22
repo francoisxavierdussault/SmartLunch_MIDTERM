@@ -19,7 +19,7 @@
         <p class="sl-page-subtitle">
             @(Model.IsSuperAdmin
                 ? "Gérez les comptes et soldes des parents, directeurs d'écoles et SuperAdmin."
-                : "Créez et gérez les comptes et soldes des parents et directeurs de votre école.")
+                : "Créez et gérez les comptes, soldes et mots de passe des parents et directeurs de votre école.")
         </p>
     </div>
 
@@ -103,6 +103,20 @@
                                     data-user-balance-display="@user.CreditBalance.ToString("C2")">
                                 Gérer le solde
                             </button>
+
+                            @if (Model.CanChangePasswords && user.Role != "SuperAdmin")
+                            {
+                                <button type="button"
+                                        class="btn btn-outline-secondary btn-sm me-1"
+                                        data-bs-toggle="modal"
+                                        data-bs-target="#passwordModal"
+                                        data-user-id="@user.Id"
+                                        data-user-name="@user.FullName"
+                                        data-user-email="@user.Email"
+                                        data-user-role="@roleLabel">
+                                    Mot de passe
+                                </button>
+                            }
 
                             @if (user.Id != Model.CurrentUserId)
                             {
@@ -205,6 +219,54 @@
     </div>
 </div>
 
+@if (Model.CanChangePasswords)
+{
+    <div class="modal fade" id="passwordModal" tabindex="-1" aria-labelledby="passwordModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header border-bottom">
+                    <div>
+                        <h5 class="modal-title mb-0" id="passwordModalLabel">Modifier le mot de passe</h5>
+                        <div class="small text-secondary">
+                            <span id="pwdModalUserName"></span>
+                            · <span id="pwdModalUserRole"></span>
+                            · <span class="sl-mono" id="pwdModalUserEmail"></span>
+                        </div>
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button>
+                </div>
+
+                <form asp-action="ChangePassword" method="post" id="changePasswordForm">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="UserId" id="pwdUserId" />
+
+                    <div class="modal-body p-4">
+                        <div class="mb-3">
+                            <label for="pwdNewPassword" class="form-label">Nouveau mot de passe</label>
+                            <input type="password" name="NewPassword" id="pwdNewPassword" minlength="4" maxlength="100" class="form-control form-control-sm" autocomplete="new-password" required />
+                        </div>
+
+                        <div class="mb-2">
+                            <label for="pwdConfirmPassword" class="form-label">Confirmer le mot de passe</label>
+                            <input type="password" name="ConfirmPassword" id="pwdConfirmPassword" minlength="4" maxlength="100" class="form-control form-control-sm" autocomplete="new-password" required />
+                            <div class="form-text">Hachage PBKDF2-SHA512 immédiat et révocation des anciennes sessions du compte.</div>
+                        </div>
+
+                        <div id="pwdMismatchError" class="alert alert-danger py-2 px-3 small mb-0 mt-2 d-none" role="alert">
+                            Les deux mots de passe ne correspondent pas.
+                        </div>
+                    </div>
+
+                    <div class="modal-footer border-top">
+                        <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Annuler</button>
+                        <button type="submit" class="btn btn-primary btn-sm">Enregistrer le mot de passe</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+}
+
 @section Scripts {
     <script>
         const balanceModal = document.getElementById('balanceModal');
@@ -219,5 +281,33 @@
             document.getElementById('addReason').value = '';
             document.getElementById('setReason').value = '';
         });
+
+        const passwordModal = document.getElementById('passwordModal');
+        if (passwordModal) {
+            const newPwdInput = document.getElementById('pwdNewPassword');
+            const confirmPwdInput = document.getElementById('pwdConfirmPassword');
+            const mismatchError = document.getElementById('pwdMismatchError');
+            const changePwdForm = document.getElementById('changePasswordForm');
+
+            passwordModal.addEventListener('show.bs.modal', function (event) {
+                const btn = event.relatedTarget;
+                document.getElementById('pwdModalUserName').innerText = btn.getAttribute('data-user-name');
+                document.getElementById('pwdModalUserRole').innerText = btn.getAttribute('data-user-role');
+                document.getElementById('pwdModalUserEmail').innerText = btn.getAttribute('data-user-email');
+                document.getElementById('pwdUserId').value = btn.getAttribute('data-user-id');
+                newPwdInput.value = '';
+                confirmPwdInput.value = '';
+                mismatchError.classList.add('d-none');
+            });
+
+            changePwdForm.addEventListener('submit', function (event) {
+                if (newPwdInput.value !== confirmPwdInput.value) {
+                    event.preventDefault();
+                    mismatchError.classList.remove('d-none');
+                } else {
+                    mismatchError.classList.add('d-none');
+                }
+            });
+        }
     </script>
 }
